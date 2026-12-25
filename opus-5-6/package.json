@@ -1,0 +1,1 @@
+{"name":"blockfield-opus-5-6","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview","capture":"node scripts/capture.mjs"},"dependencies":{"three":"0.180.0","vite":"^8.4.6"}}

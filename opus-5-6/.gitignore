@@ -1,0 +1,5 @@
+node_modules/
+dist/
+shots/*
+!shots/b-30min.jpg
+!shots/b-final.jpg
