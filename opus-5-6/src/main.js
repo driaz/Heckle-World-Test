@@ -19,17 +19,25 @@ const CAMS = { launcher: [[522, 700, 0], 9, 0], tower: [[540, 420, 2], 13, 0], t
 cam.position.copy(eye); cam.lookAt(eye.clone().add(forward));
 const cc = CAMS[q.get('cam')]; if (cc) { const t = un(...cc[0]); cam.position.copy(t).add(eye.clone().sub(t).setLength(cc[1])); cam.lookAt(t); cam.fov = 34; }
 const M = buildMaterials();
-scene.environment = buildEnv(renderer); scene.environmentIntensity = .30; for (const k of ['gold', 'metal', 'paint']) M[k].envMap = scene.environment;
+scene.environment = buildEnv(renderer); scene.environmentIntensity = .30; const studio = buildEnv(renderer, true); for (const k of ['gold', 'metal', 'paint']) M[k].envMap = k === 'paint' ? scene.environment : studio;
 scene.fog = new THREE.Fog(new THREE.Color().setRGB(.60, .80, .98, THREE.SRGBColorSpace), 36, 230);
 const sunT = new THREE.Vector3(11, 0, -4), sun = new THREE.DirectionalLight(new THREE.Color(1, .89, .66), 4.7);
 sun.position.copy(sunT).add(new THREE.Vector3(.50, .95, .62).normalize().multiplyScalar(60)); sun.target.position.copy(sunT); sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 20, bottom: -20, near: 10, far: 110 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = 3;
 scene.add(sun, sun.target, new THREE.HemisphereLight(new THREE.Color(.62, .80, 1), new THREE.Color(.42, .36, .27), .92));
 const fill = new THREE.DirectionalLight(new THREE.Color(.62, .74, 1), .30); fill.position.set(-8, 4, 5); scene.add(fill);
-buildSky(bg); buildWorld(scene, M);
+const far = new THREE.Scene(); far.fog = scene.fog; far.environment = scene.environment; far.environmentIntensity = .3;
+buildSky(bg); buildWorld(scene, M, far);
+for (const l of [sun, scene.children.find(o => o.isHemisphereLight), fill]) { const c = l.clone(); c.castShadow = false; if (c.target) { c.target = l.target.clone(); far.add(c.target); } far.add(c); }
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
 const comp = new EffectComposer(renderer, rt), p1 = new RenderPass(bg, cam), p2 = new RenderPass(scene, cam); p2.clear = false; p2.clearDepth = true;
-comp.addPass(p1); comp.addPass(p2);
+comp.addPass(p1);
+// far islands go into the backdrop, which is then softened like an out-of-focus painting
+const pf = new RenderPass(far, cam); pf.clear = false; pf.clearDepth = true; comp.addPass(pf);
+const VS = 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+for (const d of [[1, 0], [0, 1]]) comp.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null }, d: { value: new THREE.Vector2(d[0] / 1672, d[1] / 941) } }, vertexShader: VS,
+  fragmentShader: 'varying vec2 v;uniform sampler2D tDiffuse;uniform vec2 d;void main(){vec4 s=vec4(0.);float t=0.;for(int i=-5;i<=5;i++){float x=float(i)*.62,w=exp(-x*x/3.4);s+=texture2D(tDiffuse,v+d*x)*w;t+=w;}gl_FragColor=s/t;}' }));
+comp.addPass(p2);
 const ao = new GTAOPass(scene, cam, 4, 4); ao.updateGtaoMaterial({ radius: .55, distanceExponent: 1.4, thickness: 1.2, scale: 1.25, samples: 12 }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, samples: 12 }); ao.blendIntensity = .95;
 if (!q.has('noao')) comp.addPass(ao);
 comp.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .16, .55, .92));
@@ -45,7 +53,7 @@ function draw() { renderer.info.reset(); comp.render(); }
 size(); addEventListener('resize', size);
 // Scene cost: one plain beauty pass, without shadow/AO/post
 renderer.shadowMap.needsUpdate = false; const total = { ...renderer.info.render };
-renderer.info.reset(); renderer.setRenderTarget(rt); renderer.render(bg, cam); renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = true; renderer.setRenderTarget(null);
+renderer.info.reset(); renderer.setRenderTarget(rt); renderer.render(bg, cam); renderer.autoClear = false; renderer.render(far, cam); renderer.render(scene, cam); renderer.autoClear = true; renderer.setRenderTarget(null);
 window.__stats = { sceneTriangles: renderer.info.render.triangles, sceneDrawCalls: renderer.info.render.calls, frameTriangles: total.triangles, frameDrawCalls: total.calls };
 if (!capture) console.info(window.__stats);
 draw(); renderer.getContext().finish(); requestAnimationFrame(() => requestAnimationFrame(() => { window.__ready = true; }));
