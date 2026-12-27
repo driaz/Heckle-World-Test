@@ -16,6 +16,8 @@ Counts are from the renderer for the fixed view. The four other views saved in `
 
 - `npm run dev`, then open `c.html`. Image B is still `index.html`.
 - `c.html?orbit` frees the camera. `az`, `el` and `dist` choose a starting view (degrees and world units), and `orbit=auto` turns slowly.
+- `c.html?fly` flies the camera freely, with no collision: click and move the mouse to look, W A S D to move, Q and E for down and up, Shift for faster, Esc to release the mouse, H to hide the hint. `at=x,y,z,yaw,pitch` picks another start (world units, degrees).
+- `npm run standalone` builds the fly page as one file, `dist/fly/index.html`, that needs no server.
 - `c.html?layout` shows the simple-shape version.
 - `node scripts/capture.mjs name.jpg "" "ss=2" c.html` takes a picture. The second argument can be a close-up camera: `launch`, `castle`, `gate`, `climb`, `flag`, `mid`, `nw` or `low`.
 
@@ -53,6 +55,21 @@ Both changes show in Image B (`shots/b-check.jpg`). Image B is 1,451,144 triangl
 8. **Far islands** are simple stacked mounds. The painting's have small trees and broken rock.
 
 When orbiting: seen from straight behind, the far side has fewer plants than the front. Seen from below, the sky is a plain deep blue.
+
+## Flaws found by flying round it (27 Dec, not fixed)
+
+From 42 close views. Worst first.
+
+1. **See-through gap in the walkway wall.** On the back, between the bridge ledge and the castle, there is a slit of daylight under the walkway's top course of bricks.
+2. **Bare panels.** The side of the stairs up to the middle island, and part of the wall behind the last flight to the castle, are plain flat slabs with no bricks.
+3. **Floating pieces.** The fence on the small bush island (upper route) has two posts standing in mid-air beside the bridge. A few leaves and bare stems hang in the air beside the castle walkway, and a sprig floats off the launch island's left edge.
+4. **Flowers face one way.** Clumps lean towards the fixed camera, so from behind or the side they look like tilted sticks.
+5. **Plain backs.** The castle's rear wall, courtyard, and the back of the launch tower have no ivy, windows or props. The orange blocks have no rivets on their backs, tops or undersides.
+6. **Rear castle turret overhangs.** One small back turret breaks through the grass rim of its island.
+7. **Undersides are stepped boxes.** From below, the roots show flat dark ledges between courses, and the pale blue tips look like separate blocks, because the fade into the sky is painted on.
+8. **Coin glow slides off.** The halo sits behind each coin as seen from the fixed camera, so from other sides it hangs beside the coin.
+9. **Low detail up close.** Ivy leaves are large flat polygons, brick cracks turn into thin jagged lines, and shadows on bridge planks show dotted rows.
+10. **Sky.** Straight up is one flat blue. Clouds are flat pictures that always turn to face you, and the far islands always draw behind everything, even if you fly past them.
 
 ## Pictures in `shots/`
 

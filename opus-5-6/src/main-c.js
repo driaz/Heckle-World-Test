@@ -1,4 +1,4 @@
-// Image C: the full world. ?orbit frees the camera, ?layout shows the simple-shape version.
+// Image C: the full world. ?orbit frees the camera, ?fly flies it (W A S D, mouse), ?layout shows the simple-shape version.
 import * as THREE from 'three';
 import { C } from './calib.js';
 import { stage } from './stage.js';
@@ -13,7 +13,7 @@ let face = () => {};
 stage({
   calib: C, cams, fog: [90, 620], ao: { radius: .8 }, light: { sun: 5.0, sky: 1.15, env: .36, fade: [.66, .22, .34, .66], haze: [.50, .70, .91] },
   shadow: { target: V(33, 0, -10), dist: 90, normalBias: .045, box: { left: -44, right: 44, top: 34, bottom: -34, near: 10, far: 190 } },
-  orbit: { target: V(37, 1, -4), min: 12, max: 125 },
+  orbit: { target: V(37, 1, -4), min: 12, max: 125 }, fly: true,
   build: ({ bg, scene, far, M, q }) => { face = buildSkyC(bg); buildWorldC(scene, M, far, { simple: q.has('layout') }); },
   tick: cam => face(cam),
 });

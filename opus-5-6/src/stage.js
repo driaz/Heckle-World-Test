@@ -7,15 +7,17 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildMaterials, uniforms } from './materials.js';
 import { buildEnv } from './sky.js';
+import { fly } from './fly.js';
 // Renderer, lights, post passes, capture hooks and orbit controls, shared by both pages.
 // A page passes its camera, its fog and shadow extents, and a build() that fills the scenes.
-export function stage({ calib, cams = {}, fog, shadow, build, ao: aoCfg = {}, orbit: orbitCfg = null, tick = () => {}, light = {} }) {
-  const q = new URLSearchParams(location.search), capture = q.has('capture'), { fov, eye, forward } = calib, orbit = q.has('orbit') ? orbitCfg : null;
+export function stage({ calib, cams = {}, fog, shadow, build, ao: aoCfg = {}, orbit: orbitCfg = null, fly: canFly = false, tick = () => {}, light = {} }) {
+  // a page built as one file has no address of its own to carry settings, so it can hold them itself
+  const q = new URLSearchParams(window.BLOCKFIELD_QUERY ?? location.search), capture = q.has('capture'), { fov, eye, forward } = calib, flying = canFly && q.has('fly'), orbit = q.has('orbit') && !flying ? orbitCfg : null;
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: capture });
   renderer.setPixelRatio(+(q.get('ss') ?? (capture ? 2 : Math.max(1.5, Math.min(devicePixelRatio, 2))))); document.body.appendChild(renderer.domElement);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping;
-  const scene = new THREE.Scene(), bg = new THREE.Scene(), cam = new THREE.PerspectiveCamera(fov, 1672 / 941, .5, 900);
+  const scene = new THREE.Scene(), bg = new THREE.Scene(), cam = new THREE.PerspectiveCamera(fov, 1672 / 941, flying ? .06 : .5, 900);
   // close-up cameras for form and surface checks; default is the fixed reference view
   cam.position.copy(eye); cam.lookAt(eye.clone().add(forward));
   const cc = cams[q.get('cam')]; if (cc) { cam.position.copy(cc.pos); cam.lookAt(cc.target); cam.fov = cc.fov ?? 34; }
@@ -55,7 +57,8 @@ export function stage({ calib, cams = {}, fog, shadow, build, ao: aoCfg = {}, or
       float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.07);
       c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
       c=mix(c,c*c*(3.-2.*c),.20); gl_FragColor=vec4(c,1.);}` }));
-  function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); comp.setPixelRatio(renderer.getPixelRatio()); comp.setSize(w, h); cam.aspect = w / h; if (!cc) cam.fov = cam.aspect < 1672 / 941 ? 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 1672 / 941 / cam.aspect)) : fov; cam.updateProjectionMatrix(); draw(); }
+  let lens = fov, full = renderer.getPixelRatio();
+  function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); comp.setPixelRatio(renderer.getPixelRatio()); comp.setSize(w, h); cam.aspect = w / h; if (!cc) cam.fov = cam.aspect < 1672 / 941 ? 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(lens / 2)) * 1672 / 941 / cam.aspect)) : lens; cam.updateProjectionMatrix(); draw(); }
   function draw() { tick(cam); renderer.info.reset(); comp.render(); }
   size(); addEventListener('resize', size);
   // Scene cost: one plain beauty pass, without shadow/AO/post
@@ -69,6 +72,10 @@ export function stage({ calib, cams = {}, fog, shadow, build, ao: aoCfg = {}, or
     Object.assign(ctl, { minDistance: orbit.min, maxDistance: orbit.max, minPolarAngle: .15, maxPolarAngle: 1.85, autoRotate: q.get('orbit') === 'auto', autoRotateSpeed: .6 }); ctl.update();
     let dirty = true, last = performance.now(); ctl.addEventListener('change', () => { dirty = true; });
     renderer.setAnimationLoop(t => { ctl.update((t - last) / 1000); last = t; if (dirty) { dirty = false; draw(); } });
+  }
+  if (flying) {
+    const f = window.__fly = fly({ cam, el: renderer.domElement, draw, at: q.get('at')?.split(',').map(Number), setFov: v => { cam.fov = lens = v; cam.updateProjectionMatrix(); }, setScale: k => { renderer.setPixelRatio(full * k); size(); } });
+    if (capture) draw(); else renderer.setAnimationLoop(f.frame);
   }
   renderer.getContext().finish(); requestAnimationFrame(() => requestAnimationFrame(() => { window.__ready = true; }));
 }
