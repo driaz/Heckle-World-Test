@@ -24,7 +24,7 @@ function instancer(scene, M, pal) {
 }
 
 export function buildWorldC(scene, M, far, { simple = false } = {}) {
-  const pal = BRICKS.map((c, i) => c.clone().lerp(col(...[[150, 116, 92], [138, 104, 84], [160, 126, 100]][i % 3]), .62)), K = makeKit(C, { simple, pal, def: { blk: .84, cleft: 1.35, bev: .085 } }), { S, terrace, slab, setFade, flush } = K, I = instancer(scene, M, pal);
+  const pal = BRICKS.map((c, i) => c.clone().lerp(col(...[[150, 116, 92], [138, 104, 84], [160, 126, 100]][i % 3]), .62)), K = makeKit(C, { simple, pal, def: { blk: .84, cleft: 1.35, hem: .56, bev: .085, moss: 0 } }), { S, terrace, slab, setFade, flush } = K, I = instancer(scene, M, pal);
   M.vine = M.leaf;
   M.gold.emissive.setRGB(.40, .20, .0); M.gold.envMapIntensity = 1.5; M.wood.color.setRGB(.86, .78, .72); M.leaf.color.setRGB(1.10, 1.02, .74); M.gold.emissiveIntensity = 1; // coins are small here and have to glow a little
   // undersides: each island hangs on one or more roots, courses of stone that shrink to a blunt point and fade into the sky
@@ -165,9 +165,9 @@ export function buildWorldC(scene, M, far, { simple = false } = {}) {
   if (halos.length && !simple) scene.add(haloPoints(halos));
 
   // ================================================================== far islands, rocky and hazed, drawn into the blurred backdrop
-  const KF = makeKit(C), pine = [[0, .42, .40], [0, .80, .30], [0, 1.12, .19], [.60, .20, .20], [-.58, .14, .17]];
+  const KF = makeKit(C), pine = [[0, .50, .50], [0, .98, .40], [0, 1.40, .26], [.62, .28, .30], [-.60, .22, .26]];
   const FAR = [[57, 324, 78, .18, 48], [302, 353, 70, .20, 44], [385, 299, 50, .34, 28], [33, 541, 68, .16, 50], [915, 194, 70, .22, 48], [1586, 463, 66, .20, 46], [1565, 641, 88, .22, 56], [865, 842, 70, .22, 46]], D = 300;
-  FAR.forEach(([x, y, w, k, uh], i) => { KF.setFade(() => 1 + k); P.farIsland(KF.S, atDepth(x, y, D), w / 2 * D / F, uh * D / F, pine, 50 + i, i === 3); });
+  FAR.forEach(([x, y, w, k, uh], i) => { KF.setFade(() => 1 + k); P.farIsland(KF.S, atDepth(x, y, D), w * .44 * D / F, uh * 1.1 * D / F, pine, 50 + i, i === 3); });
   // more of them round the rest of the horizon, for orbiting
   const mid = V(36, 0, -6); for (let i = 0; i < 9; i++) { const a = Math.atan2(forward.x, forward.z) + .75 + i * .60, R = 205 + (i * 37) % 60; KF.setFade(() => 1.46); P.farIsland(KF.S, V(mid.x + Math.sin(a) * R, -8 + (i * 29) % 40 - 18, mid.z + Math.cos(a) * R), 4.2 + (i * 13) % 5 * .5, 6, pine, 70 + i, i % 4 === 1); }
   KF.emit(far, M, 'far-');
@@ -191,8 +191,8 @@ function greenery(K, I) {
     P.plant(T.S, V(0, 0, 0), k === 'g' ? .62 : .34, 3, { n: k === 'g' ? 8 : 6, w: .11 });
     for (let i = 0; i < (n ?? 0); i++) { const a = i * 2.39996, q = .10 + .30 * Math.sqrt(i / n); P.flower(T.S, V(Math.cos(a) * q, 0, Math.sin(a) * q),   .15 + r() * .15, .185, k === 'm' && i % 2 ? BLUE : c, 11 + i, k === 'm' && i % 2 ? WHITE : cc); } });
   // keep every clump fully on its island: pull it in from the rim if the pixel sits too near the edge
-  const settle = (p, h) => { let best = 1.3, out = p; for (const l of Object.values(L)) if (Math.abs(l.top - h) < .01) for (const q of l.rects) { const m = Math.min(.34, (q[1] - q[0]) * .3), x = Math.max(q[0] + m, Math.min(q[1] - m, p.x)), z = Math.max(q[2] + m, Math.min(q[3] - m, p.z)), d = Math.hypot(x - p.x, z - p.z); if (d < best) { best = d; out = V(x, h, z); } } return out; };
-  const put = (h, list) => list.forEach(([x, y, s, k]) => I.put('clump-' + (k ?? 'w'), settle(un(x, y, h), h), s ?? 1, r() * 6));
+  const settle = (p, h) => { let best = 3, out = p; for (const l of Object.values(L)) if (Math.abs(l.top - h) < .01) for (const q of l.rects) { const m = Math.min(.34, (q[1] - q[0]) * .3), x = Math.max(q[0] + m, Math.min(q[1] - m, p.x)), z = Math.max(q[2] + m, Math.min(q[3] - m, p.z)), d = Math.hypot(x - p.x, z - p.z); if (d < best) { best = d; out = V(x, h, z); } } return out; };
+  const put = (h, list) => list.forEach(([x, y, s, k]) => I.put('clump-' + (k ?? 'w'), settle(un(x, y, h), h), s ?? 1, (r() - .5) * 1.1)); // blossoms are modelled facing the fixed camera, so the turn stays small
   put(1.3, [[437, 570, .9, 'g'], [425, 553, .8, 'm'], [492, 580, .8, 'b'], [512, 545, .8]]); put(1.95, [[509, 528, 1, 'b'], [481, 512, .9, 'g'], [512, 502, .9, 'g'], [541, 503, .9, 'g'], [640, 548, .9], [670, 552, 1, 'g'], [708, 578, .8, 'g'], [660, 565, .7, 'b'], [722, 562, .9, 'g']]);
   put(4.05, [[566, 463, 1], [640, 467, 1.1], [588, 476, .7, 'g'], [628, 479, .8, 'g']]); put(2.95, [[640, 504, .9, 'm']]);
   put(-1.6, [[518, 646, 1.5, 'g'], [470, 658, 1.3, 'm'], [527, 682, 1.3, 'm'], [592, 670, 1.1, 'g'], [560, 688, .8]]); put(-1.5, [[432, 766, 1.4], [448, 757, 1], [540, 818, 1.3], [553, 828, 1.2, 'g'], [600, 792, .9, 'g'], [500, 760, .8, 'g'], [672, 684, 1.1, 'g'], [722, 682, 1.2, 'm'], [700, 700, .8], [735, 688, .8, 'g']]); put(-.6, [[384, 634, 1.1, 'm'], [424, 628, 1.1], [432, 640, .8, 'g'], [398, 648, .7, 'g']]);
