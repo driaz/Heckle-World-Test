@@ -132,20 +132,21 @@ export function launcher(S, p, yaw) {
   S.paint.geom(L([[0, y], [.94, y], [1.0, y + .025], [1.03, y + .07], [1.035, y + .12], [1.035, y + .30], [1.025, y + .345], [.99, y + .375], [.95, y + .385], [.83, y + .385], [.815, y + .355], [.785, y + .355], [.77, y + .385], [0, y + .392]], 128), m, red, { edgeFn: v => { const q = Math.hypot(v.x, v.z); return q > .94 && q < 1.03 && v.y > y + .33 ? 1 : 0; }, colorFn: v => { const q = Math.hypot(v.x, v.z); return q > .78 && q < .82 && v.y > y + .3 ? col(120, 10, 14) : q > 1.0 ? side : red; } });
   const g = star(.62, .285, .02, .022); g.rotateX(-Math.PI / 2); S.paint.geom(g, at(V(p.x, p.y + y + .388, p.z), new THREE.Euler(0, yaw, 0)), col(255, 250, 240));
 }
-export function qblock(S, p, s, seed) {
-  const c = col(238, 142, 22); rbox(S.paint, [p.x, p.y, p.z], [s, s, s], .085, c, { wob: .004, seed });
+export function qblock(S, p, s, seed, c = col(238, 142, 22)) {
+  rbox(S.paint, [p.x, p.y, p.z], [s, s, s], .085, c, { wob: .004, seed });
   for (const [n, u, v] of [[V(-1, 0, 0), V(0, 0, 1), UP], [V(0, 0, 1), V(1, 0, 0), UP], [V(1, 0, 0), V(0, 0, 1), UP], [V(0, 1, 0), V(1, 0, 0), V(0, 0, 1)]]) for (const a of [-1, 1]) for (const b of [-1, 1]) {
     if (n.y) continue; const q = p.clone().addScaledVector(n, s / 2).addScaledVector(u, a * s * .345).addScaledVector(v, b * s * .345), Q = new THREE.Quaternion().setFromUnitVectors(UP, n);
     S.paint.geom(new THREE.CylinderGeometry(.062, .062, .012, 14), at(q, Q), col(96, 48, 10)); S.metal.geom(ballG, at(q, Q, V(.042, .026, .042)), col(150, 104, 60));
   }
 }
-export function flag(S, p, h, dir, { base = true, k = 1, bs = 1 } = {}) { // k scales the cloth
+export function flag(S, p, h, dir, { base = true, k = 1, bs = 1, both = false } = {}) { // k scales the cloth, both: a second layer facing the other way, for views from behind
   if (base) rbox(S.paint, [p.x, p.y + .20 * bs, p.z], [1.05 * bs, .46 * bs, 1.05 * bs], .06, col(236, 232, 224), { wob: .008 }); const top = p.y + h, y0b = base ? .4 * bs : 0;
   S.paint.geom(new THREE.CylinderGeometry(.085, .115, h - y0b, 20), at(V(p.x, p.y + y0b + (h - y0b) / 2, p.z)), col(244, 242, 238)); for (const y of [y0b + .15, h * .56]) S.paint.geom(new THREE.CylinderGeometry(.125, .125, .05, 20), at(V(p.x, p.y + y, p.z)), col(210, 204, 196));
   S.gold.geom(ballG, at(V(p.x, top + .14, p.z), null, .21), col(255, 186, 30));
-  const n = V(-dir.z, 0, dir.x), o = S.cloth.count, NU = 26, NV = 14, y1 = top - .10, y0 = top - .10 - 1.32 * k, P = (i, j) => { const u = i / NU, v = j / NV, a = lerp(y1, lerp(y1, y0, .52), u), b = lerp(y0, lerp(y1, y0, .56), u); return V(p.x, lerp(a, b, v), p.z).addScaledVector(dir, .08 + u * 1.75 * k).addScaledVector(n, Math.sin(u * 5.2 + v * .9) * .13 * u); };
-  for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const q = P(i, j), a = P(i + 1, j).sub(P(i - 1, j)), b = P(i, j + 1).sub(P(i, j - 1)), m = b.cross(a).normalize(); S.cloth.v(q.x, q.y, q.z, m.x, m.y, m.z, col(150, 18, 24).lerp(col(236, 56, 48), sst(-.9, .9, Math.cos(i / NU * 6.6 + j / NV * 1.2 + .5)))); }
-  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const k = o + i * (NV + 1) + j; S.cloth.quad(k, k + NV + 1, k + NV + 2, k + 1); }
+  const n = V(-dir.z, 0, dir.x), NU = 26, NV = 14, y1 = top - .10, y0 = top - .10 - 1.32 * k, P = (i, j) => { const u = i / NU, v = j / NV, a = lerp(y1, lerp(y1, y0, .52), u), b = lerp(y0, lerp(y1, y0, .56), u); return V(p.x, lerp(a, b, v), p.z).addScaledVector(dir, .08 + u * 1.75 * k).addScaledVector(n, Math.sin(u * 5.2 + v * .9) * .13 * u); };
+  for (const sg of both ? [1, -1] : [1]) { const o = S.cloth.count;
+    for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const q = P(i, j), a = P(i + 1, j).sub(P(i - 1, j)), b = P(i, j + 1).sub(P(i, j - 1)), m = b.cross(a).normalize().multiplyScalar(sg); if (both) q.addScaledVector(m, .012); S.cloth.v(q.x, q.y, q.z, m.x, m.y, m.z, col(150, 18, 24).lerp(col(236, 56, 48), sst(-.9, .9, Math.cos(i / NU * 6.6 + j / NV * 1.2 + .5)))); }
+    for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const k = o + i * (NV + 1) + j; sg < 0 || !both ? S.cloth.quad(k, k + NV + 1, k + NV + 2, k + 1) : S.cloth.quad(k, k + 1, k + NV + 2, k + NV + 1); } }
 }
 // plank ramp rising along +X from a to b, width along Z
 export function ramp(S, x0, y0, x1, y1, z0, z1) {
@@ -165,7 +166,7 @@ export function ramp(S, x0, y0, x1, y1, z0, z1) {
 }
 // Plank bridge hanging between two points on top of their islands: sagging boards, posts at both ends, rope on the sides asked for.
 export function bridge(S, a, b, w, { sag = .35, sides = [1, -1], posts = [1, 1], ph = .85 } = {}) {
-  const d = b.clone().sub(a), len = Math.hypot(d.x, d.z), dir = V(d.x / len, 0, d.z / len), side = V(-dir.z, 0, dir.x), r = rng((a.x * 31 + a.z * 7) | 0), wood = [col(190, 124, 70), col(172, 108, 60), col(202, 136, 80)], rope = col(206, 164, 96);
+  const d = b.clone().sub(a), len = Math.hypot(d.x, d.z), dir = V(d.x / len, 0, d.z / len), side = V(-dir.z, 0, dir.x), r = rng((a.x * 31 + a.z * 7) | 0), wood = [col(178, 122, 68), col(158, 104, 58), col(190, 136, 80)], rope = col(206, 164, 96);
   const at3 = t => a.clone().lerp(b, t).add(V(0, .07 - sag * 4 * t * (1 - t), 0)), N = Math.max(5, Math.round(len / .34)), ax = Math.abs(dir.x) > .5;
   for (let i = 0; i < N; i++) { const t = (i + .5) / N, p = at3(t), g = at3(t + .01).sub(at3(t - .01)), an = Math.atan2(g.y, Math.hypot(g.x, g.z)), yaw = Math.atan2(-dir.z, dir.x);
     rbox(S.wood, [p.x, p.y, p.z], [len / N - .035, .12, w * (.96 + r() * .08)], .03, jitter(wood[(r() * 3) | 0], r, .08), { rot: new THREE.Matrix3().setFromMatrix4(M4().makeRotationY(yaw + (r() - .5) * .05).multiply(M4().makeRotationZ(an))), m: ax ? 2 : 0, seed: r() * 9, wob: .012 }); }

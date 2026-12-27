@@ -4,7 +4,7 @@ import { fbm2, rng } from './noise.js';
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // Cumulus painted from a few big domes [px, py, radius] in image pixels. Each dome is studded with smaller puffs ->
 // depth field -> broad form light plus a little puff-scale modelling -> white crowns, blue-lavender bellies, soft rim.
-function bakeCloud(seed, domes, { base = 1e9, soft = 1, shade = 1, res = 2, belly } = {}) {
+function bakeCloud(seed, domes, { base = 1e9, soft = 1, shade = 1, res = 2, belly, melt } = {}) { // melt: [y0, y1] over which the underside dissolves
   const r = rng(seed), pf = [], kid = (x, y, R, z, n, lo, hi, depth) => { for (let k = 0; k < n; k++) { const a = -.5 + (k + r() * .9) / n * 4.1, q = .60 + r() * .22, rr = R * (lo + r() * (hi - lo)); const X = x + Math.cos(a) * R * q, Y = y - Math.sin(a) * R * q, Zz = z + Math.sqrt(1 - q * q) * R * .7; pf.push([X, Y, rr, Zz]); if (depth) kid(X, Y, rr, Zz, 4, .30, .46, depth - 1); } };
   domes.forEach(([x, y, R], i) => { const z = (r() - .5) * R * .3; pf.push([x, y, R, z]); kid(x, y, R, z, 9, .24, .42, R > 24 ? 1 : 0); kid(x, y, R * .55, z + R * .5, 5, .5, .8, 0); });
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y, R] of pf) { x0 = Math.min(x0, x - R); x1 = Math.max(x1, x + R); y0 = Math.min(y0, y - R); y1 = Math.max(y1, y + R); } const m = 12; x0 -= m; x1 += m; y0 -= m; y1 = Math.min(y1, base + 14) + m;
@@ -19,7 +19,7 @@ function bakeCloud(seed, domes, { base = 1e9, soft = 1, shade = 1, res = 2, bell
     const k = j * W + i, g = (S, a) => { const gx = (S[j * W + Math.min(W - 1, i + a)] - S[j * W + Math.max(0, i - a)]) * res / (2 * a), gy = (S[Math.max(0, j - a) * W + i] - S[Math.min(H - 1, j + a) * W + i]) * res / (2 * a), l = Math.hypot(gx, gy, 1); return (-gx * .40 - gy * .62 + .68) / l; };
     const y = j / res + y0, x = i / res + x0, hr = (bot - y) / (bot - top), w1 = fbm2(x / (big * .16) + seed, y / (big * .16), 4) - .5;
     const lit = g(Z1, k1) * .42 + g(Z2, k2) * .58 - Math.max(0, Z2[k] - Z1[k]) / big * 2.2, t = 1 - shade * (1 - ss(-.05, .84, lit) * (.34 + .66 * ss(-.05, .70, hr + w1 * .35)));
-    const al = ss(.18, .78, C1[k] + w1 * .22 * soft) * (base < 1e8 ? ss(base + 12, base - 16, y + w1 * 30) : 1) * ss(0, 14, Math.min(i, j, W - 1 - i, H - 1 - j)), o = ((H - 1 - j) * W + i) * 4;
+    const al = ss(.18, .78, C1[k] + w1 * .22 * soft) * (base < 1e8 ? ss(base + 12, base - 16, y + w1 * 30) : 1) * (melt ? ss(melt[1], melt[0], y + w1 * 60) : 1) * ss(0, 14, Math.min(i, j, W - 1 - i, H - 1 - j)), o = ((H - 1 - j) * W + i) * 4;
     for (let c = 0; c < 3; c++) d[o + c] = sh[c] + (li[c] - sh[c]) * Math.max(0, Math.min(1, t)); d[o + 3] = al * 255;
   }
   const t = new THREE.DataTexture(d, W, H); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;

@@ -43,12 +43,12 @@ export function launchTerrain(K, { front = 0, under = null, fades = launchFades(
 
   return { mainDirt };
 }
-export function launchProps(K, { mainDirt }, { fades = launchFades() } = {}) {
+export function launchProps(K, { mainDirt }, { fades = launchFades(), bloom = 1 } = {}) {
   const { S, setFade, fl, pl } = K, { fMain, fT } = fades;
   setFade(fMain);
   P.launcher(S, un(522, 722, 0), -.32);
   K.tree(un(205, 612, 0), 4.35, 3);
-  K.bush(un(108, 630, 0), .64, 1, { flowers: 6 }); K.bush(un(143, 706, 0), .56, 2, { flowers: 9, tone: 'pale' });
+  K.bush(un(108, 630, 0), .64, 1, { flowers: 6 * bloom }); K.bush(un(143, 706, 0), .56, 2, { flowers: 9 * bloom, tone: 'pale' });
   { const a = un(329, 592, 0), b = un(436, 574, 0); b.z = a.z; K.fence([a, b]); }
   const grey = col(182, 166, 140); { const p = un(343, 826, 0); rbox(S.stone, [p.x, .03, p.z], [1.05, .26, .95], .09, grey, { wob: .05, seed: 3, rot: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(.12)) }); }
   { const p = un(645, 772, 0); rbox(S.stone, [p.x, -.03, p.z], [.66, .24, .60], .10, col(136, 114, 84), { wob: .11, seed: 8, rot: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(.7)) }); }
@@ -60,7 +60,7 @@ export function launchProps(K, { mainDirt }, { fades = launchFades() } = {}) {
   [[275, 588, .34], [300, 598, .3], [350, 600, .3], [398, 588, .34], [445, 585, .32], [262, 760, .26], [280, 815, .26], [512, 875, .3], [440, 925, .28], [292, 926, .26], [150, 740, .3], [55, 760, .1], [250, 718, .28], [725, 735, .2], [690, 700, .16]].forEach(([x, y, h], i) => P.plant(S, un(x, y, 0), h, 30 + i, { n: 11, w: .07, c1: col(96, 150, 28), c2: col(190, 206, 60), lean: 1.2 }));
   const cont = () => {
   setFade(fT);
-  K.bush(un(420, 226, 4.7), .70, 7, { flowers: 5, tone: 'olive', big: true });
+  K.bush(un(420, 226, 4.7), .70, 7, { flowers: 5 * bloom, tone: 'olive', big: true, fs: bloom > 1 ? 1.4 : 1 });
   const Y = { n: 11, w: .09, c1: col(110, 160, 30), c2: col(206, 206, 60) };
   pl(484, 222, 4.7, .42, 51, Y); fl(4.7, [[478, 222, .34, .11, PINK], [437, 229, .16, .12, TEAL], [500, 218, .22, .07, YEL]]);
   fl(2.65, [[482, 366, .85, .16, BLUE], [405, 372, .55, .17, BLUE], [437, 383, .20, .14, WHITE]]); pl(482, 368, 2.65, .55, 52); pl(405, 374, 2.65, .42, 53, { c1: col(40, 130, 90), c2: col(70, 160, 90) }); pl(458, 368, 2.65, .4, 54);
