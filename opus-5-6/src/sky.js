@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { atDepth, F, eye, forward, upv } from './calib.js';
+import { B } from './calib.js';
 import { fbm2, rng } from './noise.js';
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // Cumulus painted from a few big domes [px, py, radius] in image pixels. Each dome is studded with smaller puffs ->
@@ -25,19 +25,14 @@ function bakeCloud(seed, domes, { base = 1e9, soft = 1, shade = 1, res = 2, bell
   const t = new THREE.DataTexture(d, W, H); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return { t, x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
 }
-const domeFrag = `varying vec3 d; void main(){ float e=asin(clamp(normalize(d).y,-1.,1.))*57.2958; // degrees
+const domeB = `varying vec3 d; void main(){ float e=asin(clamp(normalize(d).y,-1.,1.))*57.2958; // degrees
   vec3 top=vec3(.16,.535,.99), hi=vec3(.37,.72,.99), mid=vec3(.63,.875,.985), pale=vec3(.85,.945,.985), low=vec3(.56,.79,.95), deep=vec3(.44,.70,.92);
   vec3 c=mix(top,hi,smoothstep(2.,-5.,e)); c=mix(c,mid,smoothstep(-4.,-10.,e)); c=mix(c,pale,smoothstep(-9.,-15.,e)); c=mix(c,low,smoothstep(-15.5,-22.,e)); c=mix(c,deep,smoothstep(-21.,-30.,e));
   gl_FragColor=vec4(pow(c,vec3(2.2)),1.); }`;
-const dome = () => new THREE.Mesh(new THREE.SphereGeometry(400, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: domeFrag }));
-export function buildSky(bg) {
-  const D = dome(); D.position.copy(eye); D.renderOrder = -10; bg.add(D);
-  let order = 0; const put = (t, x, y, w, h, o, d) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: o, depthWrite: false, depthTest: false, fog: false, color: new THREE.Color(1.28, 1.28, 1.28) })); m.scale.set(w * d / F, h * d / F, 1); m.position.copy(atDepth(x, y, d)); m.up.copy(upv); m.lookAt(m.position.clone().sub(forward)); m.renderOrder = order++; bg.add(m); };
-  // thin haze between the clouds
-  const haze = (() => { const W = 256, H = 128, d = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = i / W * 2 - 1, v = j / H * 2 - 1, k = (j * W + i) * 4; d[k] = 236; d[k + 1] = 245; d[k + 2] = 252; d[k + 3] = 255 * ss(1, .1, Math.hypot(u, v) + (fbm2(i / 26, j / 15, 5) - .5) * .9); } const t = new THREE.DataTexture(d, W, H); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
-  [[120, 470, 720, 260, .50], [430, 540, 620, 240, .35], [800, 400, 620, 190, .42], [1560, 470, 620, 260, .50], [1300, 640, 700, 220, .35], [960, 660, 520, 200, .20], [40, 640, 460, 240, .30], [1050, 740, 420, 170, .40], [1500, 690, 460, 190, .40], [920, 910, 420, 160, .30], [1080, 235, 420, 110, .45], [150, 205, 380, 70, .25], [1600, 150, 320, 70, .30], [640, 250, 520, 90, .20]].forEach(([x, y, w, h, o], i) => put(haze, x, y, w, h, o, 380 - i));
-  // [domes, opacity, options]
-  [ // far banks, soft and pale
+const dome = domeFrag => new THREE.Mesh(new THREE.SphereGeometry(400, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: domeFrag }));
+// Image B's backdrop, in image pixels: [x, y, w, h, opacity] and [domes, opacity, options]
+const HAZE_B = [[120, 470, 720, 260, .50], [430, 540, 620, 240, .35], [800, 400, 620, 190, .42], [1560, 470, 620, 260, .50], [1300, 640, 700, 220, .35], [960, 660, 520, 200, .20], [40, 640, 460, 240, .30], [1050, 740, 420, 170, .40], [1500, 690, 460, 190, .40], [920, 910, 420, 160, .30], [1080, 235, 420, 110, .45], [150, 205, 380, 70, .25], [1600, 150, 320, 70, .30], [640, 250, 520, 90, .20]];
+const CLOUDS_B = [ // far banks, soft and pale
     [[[20, 322, 26], [50, 312, 24], [98, 318, 26], [128, 332, 14]], .60, { base: 338 }], [[[180, 262, 15], [165, 270, 11], [196, 270, 11], [153, 275, 8], [209, 275, 8]], .75, { base: 282 }], [[[292, 308, 17], [270, 318, 12], [314, 318, 12]], .60, { base: 328 }],
     [[[300, 432, 38], [262, 452, 30], [340, 445, 34], [318, 480, 44], [270, 500, 40]], .70, { soft: 1.6 }], [[[30, 440, 40], [78, 452, 34], [8, 480, 44], [100, 500, 46], [50, 520, 50], [120, 550, 40]], .72, { soft: 1.6 }],
     [[[735, 405, 26], [775, 398, 20], [700, 425, 22], [760, 430, 26]], .50, { soft: 2 }], [[[1640, 430, 44], [1600, 470, 44], [1665, 480, 50], [1560, 500, 38], [1620, 530, 60], [1520, 530, 34]], .62, { soft: 1.8 }], [[[1420, 510, 36], [1460, 540, 34], [1390, 545, 28], [1430, 560, 36]], .45, { soft: 2 }],
@@ -49,8 +44,20 @@ export function buildSky(bg) {
     [[[126, 80, 50], [106, 72, 38], [150, 74, 40], [92, 106, 44], [172, 100, 42], [52, 134, 36], [110, 146, 52], [178, 140, 42], [218, 148, 26], [244, 158, 20], [262, 166, 15], [278, 171, 11], [292, 174, 8]], .98, { base: 188 }],
     [[[1655, 850, 34], [1630, 880, 30], [1672, 890, 40]], .70, { soft: 1.6 }], [[[1398, 905, 26], [1370, 925, 22], [1420, 930, 34]], .75, { soft: 1.5 }],
     [[[1500, 838, 46], [1552, 832, 48], [1462, 878, 44], [1530, 890, 84], [1596, 872, 46], [1440, 922, 44], [1622, 915, 44], [1540, 950, 90]], .92, { shade: 1.35, soft: 1.8, belly: 905 }],
-  ].forEach(([domes, o, opt], i) => { const c = bakeCloud(5 + i * 13, domes, opt); put(c.t, c.x, c.y, c.w, c.h, o, 350 - i); });
+];
+const hazeTexture = (() => { const W = 256, H = 128, d = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = i / W * 2 - 1, v = j / H * 2 - 1, k = (j * W + i) * 4; d[k] = 236; d[k + 1] = 245; d[k + 2] = 252; d[k + 3] = 255 * ss(1, .1, Math.hypot(u, v) + (fbm2(i / 26, j / 15, 5) - .5) * .9); } const t = new THREE.DataTexture(d, W, H); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
+// Fills the backdrop scene and returns a function that keeps every cloud facing the camera.
+export function buildSky(bg, { calib = B, dome: frag = domeB, haze = HAZE_B, clouds = CLOUDS_B, around = [], white = 1.28, d0 = 380, sorted = true } = {}) {
+  const { atDepth, F, eye, forward, upv } = calib, D = dome(frag), all = []; D.position.copy(eye); D.renderOrder = -10; bg.add(D);
+  let order = 0; const add = (t, w, h, o, pos) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: o, depthWrite: false, depthTest: false, fog: false, color: new THREE.Color(white, white, white) })); m.scale.set(w, h, 1); m.position.copy(pos); m.up.copy(upv); m.lookAt(pos.clone().sub(forward)); m.renderOrder = sorted ? order++ : 0; bg.add(m); all.push(m); return m; };
+  const put = (t, x, y, w, h, o, d) => add(t, w * d / F, h * d / F, o, atDepth(x, y, d));
+  const ht = hazeTexture(); haze.forEach(([x, y, w, h, o], i) => put(ht, x, y, w, h, o, d0 - i));
+  const tex = clouds.map(([domes, o, opt], i) => { const c = bakeCloud(5 + i * 13, domes, opt); put(c.t, c.x, c.y, c.w, c.h, o, d0 - 30 - i); return c; });
+  // the rest of the horizon reuses the same cloud textures: [cloud index, position, world width, opacity]
+  around.forEach(([k, pos, w, o]) => { const c = tex[k]; add(c.t, w, w * c.h / c.w, o, pos); });
+  return cam => { D.position.copy(cam.position); for (const m of all) m.quaternion.copy(cam.quaternion); };
 }
+export { bakeCloud };
 export function buildEnv(renderer, studio = false) {
   const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d); vec3 c=mix(vec3(.75,.88,1.0),vec3(.16,.42,.95),smoothstep(0.,.8,n.y)); c=mix(c,vec3(.30,.34,.18),smoothstep(.02,-.25,n.y));

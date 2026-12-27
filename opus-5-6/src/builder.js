@@ -8,7 +8,7 @@ export class Builder {
   get count() { return this.p.length / 3; }
   // d = (edge wear, dirt / special, haze, seed)
   v(x, y, z, nx, ny, nz, c, e = 0, m = 0, seed = 0, haze) {
-    if (this.warp) [x, y, z] = this.warp(x, y, z);
+    if (this.warp) [x, y, z] = this.warp(x, y, z); if (this.tint) c = this.tint(x, y, z, c);
     const hz = haze ?? (this.fade ? this.fade(x, y, z) : 0); if (this.off) { x += this.off.x; y += this.off.y; z += this.off.z; }
     this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(c.r, c.g, c.b);
     this.d.push(e, m, hz, seed); return this.count - 1;

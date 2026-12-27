@@ -11,7 +11,7 @@ export const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b 
 const segD = (x, z, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a.x - dx * t, z - a.z - dz * t); };
 export const either = (...f) => (x, z) => Math.max(...f.map(g => g(x, z)));
 export const TAN = [col(190, 148, 100), col(178, 134, 88), col(168, 124, 80)];
-const KINDS = ['grass', 'stone', 'wood', 'leaf', 'vine', 'blade', 'petal', 'paint', 'gold', 'metal', 'decal', 'cloth', 'ramp'];
+const KINDS = ['grass', 'stone', 'wood', 'leaf', 'vine', 'blade', 'petal', 'paint', 'gold', 'metal', 'decal', 'cloth', 'ramp', 'glow'];
 const newSet = () => { const S = {}; for (const k of KINDS) S[k] = new Builder(); return S; };
 
 export function makeKit(calib, { simple = false } = {}) {
@@ -41,10 +41,12 @@ export function makeKit(calib, { simple = false } = {}) {
   // plants, flowers and coins placed from their pixel in the image
   K.fl = (h, list) => list.forEach(([x, y, hh, s, c, cc]) => { const g = un(x, y, h); g.y -= .02; P.flower(S, g, hh, s, c, (x * 7 + y) | 0, cc); });
   K.pl = (x, y, h, s, i, o) => P.plant(S, un(x, y, h), s, i, o);
+  // the same kit reading pixels through another page's camera
+  K.through = c => { const T = { ...K, un: c.un }; T.path = (h, r, ...px) => K.pathW(r, px.map(q => c.un(q[0], q[1], h))); T.fl = (h, list) => list.forEach(([x, y, hh, s, col, cc]) => { const g = c.un(x, y, h); g.y -= .02; P.flower(S, g, hh, s, col, (x * 7 + y) | 0, cc); }); T.pl = (x, y, h, s, i, o) => P.plant(S, c.un(x, y, h), s, i, o); return T; };
   // props that a page may swap for instanced copies
   K.tree = (p, h, sd) => P.tree(S, p, h, sd); K.bush = (p, R, sd, o) => P.bush(S, p, R, sd, o); K.coin = (p, R, yaw) => P.coin(S, p, R, yaw);
   K.fence = (posts, o) => P.fence(S, posts, o); K.vine = (...a) => P.vine(S, ...a); K.rbox = rbox; K.grassCap = grassCap;
-  K.emit = (to, M, tag = '') => { for (const k in S) if (S[k].count) { const m = S[k].build(M[k], { cast: k !== 'decal', receive: k !== 'decal' }); m.name = tag + k; to.add(m); } };
+  K.emit = (to, M, tag = '') => { for (const k in S) if (S[k].count) { const m = S[k].build(M[k], { cast: k !== 'decal' && k !== 'glow', receive: k !== 'decal' }); m.name = tag + k; to.add(m); } };
   K.reset = () => { for (const k in S) S[k] = new Builder(); };
   return K;
 }

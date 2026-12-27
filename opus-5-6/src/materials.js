@@ -99,5 +99,6 @@ export function buildMaterials() {
   M.paint = make({ roughness: .3, envMapIntensity: .7 }, `vec3 w=tw(vWN); vec4 a=tp(vW,w,.3); float lit=smoothstep(.0,.7,dot(vWN,SUN)); col*=mix(.90,1.10,a.r); col=mix(col,col*1.6+vec3(.10,.07,.03),vD.x*(.25+.75*lit)); gR=.24+.18*a.r;`);
   M.gold = make({ roughness: .25, metalness: .35, envMapIntensity: 1.1, emissive: 0x7a4a00, emissiveIntensity: .75 }, `vec4 a=tp(vW,tw(vWN),.5); col*=mix(.88,1.10,a.r); gR=.20+.12*a.r;`);
   M.metal = make({ roughness: .3, metalness: .80, envMapIntensity: 1.25 }, `vec4 a=tp(vW,tw(vWN),.5); col*=mix(.80,1.14,a.r); gR=.18+.18*a.r;`);
+  M.glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }); // flames and lit windows; colours above 1 feed the bloom
   return M;
 }

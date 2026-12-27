@@ -38,7 +38,7 @@ export function tree(S, pos, h, seed = 1) {
 }
 
 // Ball of broad overlapping leaves: a scalloped cap, then rings of leaves tucked under it like shingles.
-export function bush(S, pos, R, seed = 1, { flowers = 8, tone = 'deep', view = V(-.5, .30, .81), big = false, rings } = {}) {
+export function bush(S, pos, R, seed = 1, { flowers = 8, tone = 'deep', view = V(-.5, .30, .81), big = false, rings, fs = 1 } = {}) {
   const r = rng(seed * 31), D2 = Math.PI / 180, TAU = Math.PI * 2;
   const [A, C] = { deep: [col(20, 92, 40), col(74, 156, 54)], pale: [col(46, 122, 42), col(142, 188, 72)], olive: [col(44, 108, 32), col(142, 184, 64)], fresh: [col(22, 104, 40), col(88, 176, 62)] }[tone];
   rings ??= big ? [[74, 7, 30, 30], [98, 8, 28, 28], [122, 8, 28, 28], [144, 7, 26, 30]] : [[48, 7, 26, 28], [70, 10, 25, 21], [92, 11, 24, 19], [114, 11, 24, 19], [136, 9, 24, 22]];
@@ -50,7 +50,7 @@ export function bush(S, pos, R, seed = 1, { flowers = 8, tone = 'deep', view = V
     return { p: p.add(V(pos.x, pos.y + R * .70, pos.z)), c: A.clone().lerp(C, clamp(.12 + .55 * (d.y * .5 + .5) + (id - .5) * .35 + .16 * al)), e: sst(.70, .86, edge) * (1 - sst(.88, .97, edge)) * .8, m: clamp(sst(.88, 1, edge) * .85 + (edge === 0 && best < -.1 ? 1 : 0) + .45 * (1 - sst(-.9, -.1, al))) };
   });
   const sd = V(-view.z, 0, view.x).normalize(), up = V().crossVectors(sd, view).normalize(); if (up.y < 0) up.negate();
-  for (let i = 0; i < flowers; i++) { const q = Math.sqrt((i + .6) / flowers) * .92, f = i * 2.39996 + seed, d = view.clone().normalize().multiplyScalar(Math.sqrt(1 - q * q * .8)).addScaledVector(sd, Math.cos(f) * q).addScaledVector(up, Math.sin(f) * q * .8).normalize(); blossom(S, d.clone().multiplyScalar(R * 1.0).add(V(pos.x, pos.y + R * .70, pos.z)), d, .068 + r() * .034, YEL, col(222, 120, 20), r); }
+  for (let i = 0; i < flowers; i++) { const q = Math.sqrt((i + .6) / flowers) * .92, f = i * 2.39996 + seed, d = view.clone().normalize().multiplyScalar(Math.sqrt(1 - q * q * .8)).addScaledVector(sd, Math.cos(f) * q).addScaledVector(up, Math.sin(f) * q * .8).normalize(); blossom(S, d.clone().multiplyScalar(R * 1.0).add(V(pos.x, pos.y + R * .70, pos.z)), d, (.068 + r() * .034) * fs, YEL, col(222, 120, 20), r); }
 }
 export const WHITE = col(236, 226, 208), YEL = col(255, 218, 62), BLUE = col(84, 178, 240), PINK = col(250, 160, 140), ORNG = col(250, 150, 90), TEAL = col(60, 190, 190);
 const mkPetal = (a, b) => { const g = new THREE.SphereGeometry(1, a, b); g.scale(.31, .11, .46); g.translate(0, .02, .52); return g; }, petalHi = mkPetal(8, 6), petalLo = mkPetal(5, 3), ballG = new THREE.SphereGeometry(1, 10, 8), ballLo = new THREE.SphereGeometry(1, 6, 4);
@@ -113,6 +113,7 @@ export function coin(S, p, R, yaw) {
     S.gold.geom(new THREE.TubeGeometry(c, seg(30, 10), .095, seg(8, 5)), m, col(255, 222, 60)); S.gold.geom(new THREE.SphereGeometry(.115, seg(12, 6), seg(10, 5)), m.clone().multiply(M4().makeTranslation(0, -.42, .095 * f)), col(255, 222, 60));
   }
 }
+export { sweep, at, ballG };
 export function star(Ro, Ri, d, b) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? Ri : Ro; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }); }
 
 export function launcher(S, p, yaw) {
@@ -136,11 +137,11 @@ export function qblock(S, p, s, seed) {
     S.paint.geom(new THREE.CylinderGeometry(.062, .062, .012, 14), at(q, Q), col(96, 48, 10)); S.metal.geom(ballG, at(q, Q, V(.042, .026, .042)), col(150, 104, 60));
   }
 }
-export function flag(S, p, h, dir) {
-  rbox(S.paint, [p.x, p.y + .20, p.z], [1.05, .46, 1.05], .06, col(236, 232, 224), { wob: .008 }); const top = p.y + h;
+export function flag(S, p, h, dir, { base = true, k = 1 } = {}) { // k scales the cloth
+  if (base) rbox(S.paint, [p.x, p.y + .20, p.z], [1.05, .46, 1.05], .06, col(236, 232, 224), { wob: .008 }); const top = p.y + h;
   S.paint.geom(new THREE.CylinderGeometry(.085, .115, h - .4, 20), at(V(p.x, p.y + .4 + (h - .4) / 2, p.z)), col(244, 242, 238)); for (const y of [.55, h * .56]) S.paint.geom(new THREE.CylinderGeometry(.125, .125, .05, 20), at(V(p.x, p.y + y, p.z)), col(210, 204, 196));
   S.gold.geom(ballG, at(V(p.x, top + .14, p.z), null, .21), col(255, 186, 30));
-  const n = V(-dir.z, 0, dir.x), o = S.cloth.count, NU = 26, NV = 14, y1 = top - .10, y0 = top - 1.42, P = (i, j) => { const u = i / NU, v = j / NV, a = lerp(y1, lerp(y1, y0, .52), u), b = lerp(y0, lerp(y1, y0, .56), u); return V(p.x, lerp(a, b, v), p.z).addScaledVector(dir, .08 + u * 1.75).addScaledVector(n, Math.sin(u * 5.2 + v * .9) * .13 * u); };
+  const n = V(-dir.z, 0, dir.x), o = S.cloth.count, NU = 26, NV = 14, y1 = top - .10, y0 = top - .10 - 1.32 * k, P = (i, j) => { const u = i / NU, v = j / NV, a = lerp(y1, lerp(y1, y0, .52), u), b = lerp(y0, lerp(y1, y0, .56), u); return V(p.x, lerp(a, b, v), p.z).addScaledVector(dir, .08 + u * 1.75 * k).addScaledVector(n, Math.sin(u * 5.2 + v * .9) * .13 * u); };
   for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const q = P(i, j), a = P(i + 1, j).sub(P(i - 1, j)), b = P(i, j + 1).sub(P(i, j - 1)), m = b.cross(a).normalize(); S.cloth.v(q.x, q.y, q.z, m.x, m.y, m.z, col(150, 18, 24).lerp(col(236, 56, 48), sst(-.9, .9, Math.cos(i / NU * 6.6 + j / NV * 1.2 + .5)))); }
   for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const k = o + i * (NV + 1) + j; S.cloth.quad(k, k + NV + 1, k + NV + 2, k + 1); }
 }
@@ -159,6 +160,17 @@ export function ramp(S, x0, y0, x1, y1, z0, z1) {
     // painted arrow
     const sh = new THREE.Shape(); [[0, .27], [.43, -.05], [.20, -.03], [.24, -.26], [-.24, -.26], [-.20, -.03], [-.43, -.05]].forEach((q, k) => sh[k ? 'lineTo' : 'moveTo'](q[0], q[1])); sh.closePath(); const G = new THREE.ShapeGeometry(sh); const bas = new THREE.Matrix4().makeBasis(V(0, 0, 1), cs, up); const q = pt(s, .029, zc); S.decal.geom(G, bas.setPosition(q[0], q[1], q[2]), col(250, 232, 204));
   }
+}
+// Plank bridge hanging between two points on top of their islands: sagging boards, posts at both ends, rope on the sides asked for.
+export function bridge(S, a, b, w, { sag = .35, sides = [1, -1], posts = [1, 1], ph = .85 } = {}) {
+  const d = b.clone().sub(a), len = Math.hypot(d.x, d.z), dir = V(d.x / len, 0, d.z / len), side = V(-dir.z, 0, dir.x), r = rng((a.x * 31 + a.z * 7) | 0), wood = [col(190, 124, 70), col(172, 108, 60), col(202, 136, 80)], rope = col(206, 164, 96);
+  const at3 = t => a.clone().lerp(b, t).add(V(0, .07 - sag * 4 * t * (1 - t), 0)), N = Math.max(5, Math.round(len / .34)), ax = Math.abs(dir.x) > .5;
+  for (let i = 0; i < N; i++) { const t = (i + .5) / N, p = at3(t), g = at3(t + .01).sub(at3(t - .01)), an = Math.atan2(g.y, Math.hypot(g.x, g.z)), yaw = Math.atan2(-dir.z, dir.x);
+    rbox(S.wood, [p.x, p.y, p.z], [len / N - .035, .12, w * (.96 + r() * .08)], .03, jitter(wood[(r() * 3) | 0], r, .08), { rot: new THREE.Matrix3().setFromMatrix4(M4().makeRotationY(yaw + (r() - .5) * .05).multiply(M4().makeRotationZ(an))), m: ax ? 2 : 0, seed: r() * 9, wob: .012 }); }
+  for (const sg of [1, -1]) { const beam = new THREE.CatmullRomCurve3([0, .2, .4, .6, .8, 1].map(t => at3(t).addScaledVector(side, sg * w * .36).add(V(0, -.11, 0)))); S.wood.geom(new THREE.TubeGeometry(beam, 12, .05, 5), M4(), col(128, 80, 44), { m: ax ? 0 : 2 }); }
+  for (const e of [0, 1]) if (posts[e]) for (const sg of [1, -1]) { const p = (e ? b : a).clone().addScaledVector(side, sg * (w / 2 + .08)); rbox(S.wood, [p.x, p.y + ph / 2 - .06, p.z], [.25, ph + .12, .25], .04, jitter(col(184, 130, 70), r, .06), { m: 1, seed: r() * 9, wob: .012 }); const g = new THREE.ConeGeometry(.175, .09, 4, 1).toNonIndexed(); g.computeVertexNormals(); g.rotateY(Math.PI / 4); S.wood.geom(g, at(V(p.x, p.y + ph + .045, p.z)), col(226, 164, 92), { m: 0, e: .3 }); }
+  for (const sg of sides) { const top = t => at3(t).addScaledVector(side, sg * (w / 2 + .08)).add(V(0, (ph - .16) * (1 - .62 * 4 * t * (1 - t) * .55), 0)), cv = new THREE.CatmullRomCurve3([0, .15, .3, .5, .7, .85, 1].map(top)); S.wood.geom(new THREE.TubeGeometry(cv, 18, .03, 5), M4(), rope, { m: ax ? 0 : 2 });
+    const n = Math.max(2, Math.round(len / 1.1)); for (let i = 1; i <= n; i++) { const t = i / (n + 1), q = top(t), f = at3(t).addScaledVector(side, sg * (w / 2 - .02)); S.wood.geom(new THREE.CylinderGeometry(.022, .022, q.y - f.y, 5), at(q.clone().lerp(f, .5)), rope, { m: 1 }); } }
 }
 export function pebble(S, p, s, seed, c) { const r = rng(seed); rbox(S.stone, [p.x, p.y + s * .05, p.z], [s, s * .45, s * (.6 + r() * .3)], s * .16, c, { rot: new THREE.Matrix3().setFromMatrix4(M4().makeRotationY(r() * 3)), seed, wob: s * .10 }); }
 

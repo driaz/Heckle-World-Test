@@ -86,14 +86,14 @@ export function grassCap(B, rects, y, { dirt = () => 0, hem = .52, seed = 1, r =
 
 // Hand-cut block: rounded box with wobbling faces. aD.x carries edge wear.
 const T6 = [[-1, 0], [-1, .3], [-1, 1], [1, -1], [1, -.3], [1, 0]], T4 = [[-1, 0], [-1, 1], [1, -1], [1, 0]];
-export function rbox(B, c, s, b, color, { rot = null, m = 0, seed = 0, wob = .02, wear = 1, skip = null, map = null } = {}) { // skip: [axis, sign] of a face nobody sees; map: bends the finished block, p and n in place
+export function rbox(B, c, s, b, color, { rot = null, m = 0, seed = 0, wob = .02, wear = 1, skip = null, map = null, split = -1 } = {}) { // skip: [axis, sign] of a face nobody sees; map: bends the finished block, p and n in place
   const T = lod.q < .8 ? T4 : T6;
   const h = [s[0] / 2, s[1] / 2, s[2] / 2]; b = Math.min(b, h[0] * .9, h[1] * .9, h[2] * .9);
-  const cs = h.map(q => T.map(([sg, k]) => sg * q + k * b)), n = new THREE.Vector3(), p = new THREE.Vector3(), nseg = T.length;
+  const cs = h.map((q, ax) => (ax === split ? [T.slice(0, T.length / 2), [[0, 0]], T.slice(T.length / 2)].flat() : T).map(([sg, k]) => sg * q + k * b)), n = new THREE.Vector3(), p = new THREE.Vector3();
   for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
     if (skip && skip[0] === ax && skip[1] === sg) continue;
-    const u = (ax + 1) % 3, v = (ax + 2) % 3, o = B.count;
-    for (let i = 0; i < nseg; i++) for (let j = 0; j < nseg; j++) {
+    const u = (ax + 1) % 3, v = (ax + 2) % 3, o = B.count, nu = cs[u].length, nseg = cs[v].length;
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nseg; j++) {
       const q = [0, 0, 0]; q[ax] = sg * h[ax]; q[u] = cs[u][i]; q[v] = cs[v][j]; const inn = q.map((t, k) => Math.max(-h[k] + b, Math.min(h[k] - b, t)));
       n.set(q[0] - inn[0], q[1] - inn[1], q[2] - inn[2]).normalize(); p.set(inn[0] + n.x * b, inn[1] + n.y * b, inn[2] + n.z * b);
       const e = wear * Math.min(1, (1 - Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z))) * 3.6);
@@ -101,7 +101,7 @@ export function rbox(B, c, s, b, color, { rot = null, m = 0, seed = 0, wob = .02
       if (rot) { p.applyMatrix3(rot); n.applyMatrix3(rot); }
       p.x += c[0]; p.y += c[1]; p.z += c[2]; if (map) map(p, n); B.v(p.x, p.y, p.z, n.x, n.y, n.z, color, e, m, seed);
     }
-    for (let i = 0; i < nseg - 1; i++) for (let j = 0; j < nseg - 1; j++) { const a = o + i * nseg + j; sg > 0 ? B.quad(a, a + nseg, a + nseg + 1, a + 1) : B.quad(a, a + 1, a + nseg + 1, a + nseg); }
+    for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nseg - 1; j++) { const a = o + i * nseg + j; sg > 0 ? B.quad(a, a + nseg, a + nseg + 1, a + 1) : B.quad(a, a + 1, a + nseg + 1, a + nseg); }
   }
 }
 export const BRICKS = [col(164, 112, 58), col(152, 102, 54), col(172, 124, 66), col(146, 96, 52), col(160, 108, 54), col(134, 90, 52), col(168, 126, 76), col(156, 104, 50)];

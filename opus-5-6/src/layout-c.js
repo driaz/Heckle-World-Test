@@ -3,41 +3,50 @@ import * as THREE from 'three';
 import { C } from './calib.js';
 const { un, right, forward, eye, F, CX } = C;
 // point on the line P + t*axis whose image x is px
-const slide = (p, ax, px) => { const k = (px - CX) / F, q = p.clone().sub(eye), g = v => v.dot(right) - k * v.dot(forward); return p.clone().addScaledVector(ax, -g(q) / g(ax)); };
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const slide = (p, ax, px) => { const k = (px - CX) / F, q = p.clone().sub(eye), g = v => v.dot(right) - k * v.dot(forward); return p.clone().addScaledVector(ax, -g(q) / g(ax)); };
 const AX = new THREE.Vector3(1, 0, 0), AZ = new THREE.Vector3(0, 0, 1), r2 = v => Math.round(v * 100) / 100;
 // rect from its near corner (px) and the image x of its left and right corners, at height h
 export const rect = (fx, fy, lx, rx, h) => { const f = un(fx, fy, h), l = slide(f, AZ, lx), r = slide(f, AX, rx); return [f.x, r.x, l.z, f.z].map(r2); };
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// the flag island group keeps the shape it has in Image B; only its place changes
-export const FLAG_AT = un(683, 569, 1.95).sub(V(25.0, 1.95, -3.4));
-export const RAMP_H = -2;
+// Heights of the castle climb. Every other island sits close to the launch island's level.
+export const H1 = 1.8, H2 = 2.85, H3 = 5.1, H4 = 6.5;
+const grow = (r, a, b, c, d) => [r[0] + a, r[1] + b, r[2] + c, r[3] + d].map(r2);
 export const L = {
-  coinA: { top: -.6, rects: [rect(405, 651, 369, 447, -.6)] },
-  ramp: { top: -2, rects: [rect(537, 693, 452, 608, -2)] },
-  fence: { top: -1.5, rects: [rect(534, 830, 412, 622, -1.5)] },
-  coinB: { top: -1.5, rects: [rect(702, 702, 647, 745, -1.5)] },
-  low1: { top: -1.2, rects: [rect(768, 619, 736, 806, -1.2)] },
-  low2: { top: -.6, rects: [rect(889, 592, 836, 945, -.6)] },
-  coinC: { top: 0, rects: [rect(794, 533, 764, 821, 0)] },
-  coinD: { top: 0, rects: [rect(711, 459, 684, 739, 0)] },
-  nw2L: { top: 0, rects: [rect(554, 377, 509, 600, 0)] },
-  nw2R: { top: .5, rects: [rect(684, 358, 641, 740, .5)] },
-  nw1: { top: 0, rects: [rect(485, 266, 443, 524, 0), rect(520, 257, 484, 559, 0)] },
-  mcoin: { top: 1, rects: [rect(1030, 401, 1004, 1070, 1)] },
-  west: { top: .7, rects: [rect(858, 444, 815, 890, .7), rect(890, 446, 850, 929, .7)] },
-  islet: { top: 0, rects: [rect(972, 452, 936, 1012, 0)] },
-  mid: { top: 0, rects: [rect(965, 507, 914, 1120, 0), rect(1068, 532, 990, 1126, 0), rect(1165, 534, 1110, 1224, 0), rect(1312, 501, 1240, 1407, 0)] },
-  podium: { top: 2.4, rects: [rect(1188, 393, 1101, 1224, 2.4)] },
-  ledge: { top: 5.0, rects: [rect(1229, 338, 1174, 1256, 5.0)] },
-  land2: { top: 3.3, rects: [rect(1306, 389, 1282, 1350, 3.3)] },
-  walk: { top: 6.2, rects: [rect(1300, 312, 1228, 1350, 6.2), rect(1400, 305, 1340, 1467, 6.2)] },
-  castle: { top: 8.2, rects: [rect(1518, 270, 1262, 1662, 8.2)] },
-  ne: { top: 6.0, rects: [rect(1083, 284, 1034, 1108, 6.0), rect(1110, 280, 1080, 1124, 6.0)] },
-  coinE: { top: 5, rects: [rect(1193, 228, 1151, 1229, 5)] },
-  rcoin: { top: -1, rects: [rect(1378, 649, 1296, 1433, -1)] },
-  lowstep: { top: -2.8, rects: [rect(998, 600, 967, 1043, -2.8)] },
+  coinA: { top: -.6, rects: [rect(405, 653, 369, 447, -.6)] },
+  ramp: { top: -1.6, rects: [rect(537, 696, 452, 608, -1.6)] },
+  fence: { top: -1.5, rects: [rect(534, 834, 412, 622, -1.5)] },
+  coinB: { top: -1.5, rects: [rect(702, 705, 647, 745, -1.5)] },
+  low1: { top: -1, rects: [rect(768, 621, 736, 806, -1)] },
+  low2: { top: -.9, rects: [grow(rect(889, 594, 836, 945, -.9), 0, 0, -.3, 0)] },
+  coinC: { top: 0, rects: [rect(794, 535, 764, 821, 0)] },
+  coinD: { top: 0, rects: [rect(711, 461, 684, 739, 0)] },
+  nw2L: { top: .4, rects: [rect(554, 380, 509, 600, .4)] },
+  nw2R: { top: .1, rects: [rect(684, 361, 641, 740, .1)] },
+  nw1: { top: 0, rects: [rect(485, 268, 443, 524, 0), rect(520, 259, 484, 559, 0)] },
+  mcoin: { top: 1, rects: [rect(1030, 403, 1004, 1070, 1)] },
+  west: { top: .7, rects: [rect(858, 446, 815, 890, .7), rect(890, 448, 850, 929, .7)] },
+  islet: { top: 0, rects: [rect(972, 454, 936, 1012, 0)] },
+  // flag island: two low lobes, the deck behind them, the block the ramp leans on, a summit and two side steps
+  lobes: { top: 1.3, rects: [rect(469, 577, 410, 540, 1.3), rect(530, 582, 470, 600, 1.3)] },
+  deck: { top: 1.95, rects: [rect(588, 548, 473, 640, 1.95), rect(683, 572, 600, 731, 1.95)] },
+  summit: { top: 4.05, rects: [rect(609, 483, 551, 652, 4.05)] },
+  side1: { top: 2.95, rects: [rect(638, 516, 600, 663, 2.95)] },
+  side2: { top: 2.4, rects: [rect(650, 536, 610, 672, 2.4)] },
+  // middle island and the climb, tidied by hand from the traced corners so that the parts join up
+  mid: { top: 0, rects: [[32.66, 41.84, -3.79, -1.0], [33.47, 51.3, -3.79, 3.6], [41.5, 50.6, -4.75, 0], [35.96, 39.5, 1, 6.26], [39.3, 44, 1, 5.15], [42.97, 49.33, 1, 7.84]] },
+  podium: { top: 2.3, rects: [[44.52, 46.74, -4.46, .30]] },
+  ledge: { top: 4.1, rects: [[47.35, 49.2, -2.92, .03]] },
+  land2: { top: H2, rects: [[47.45, 51.5, 2.62, 4.19], [49.25, 51.5, 1.1, 4.0]] },
+  walk: { top: H3, rects: [[49.2, 53.4, -2.75, -.62], [51.25, 53.4, -2.75, 1.76], [53.2, 58, -2.35, 1.2], [53.75, 58, 0, 3.99]] },
+  castle: { top: H4, rects: [[57.65, 69.9, -6.75, 7.07]] },
+  ne: { top: 5.0, rects: [[46.93, 48.59, -10.58, -7.71], [47.9, 49.5, -9.3, -7.34]] },
+  coinE: { top: 4, rects: [rect(1193, 230, 1151, 1229, 4)] },
+  rcoin: { top: -1, rects: [rect(1378, 651, 1296, 1433, -1)] },
+  lowstep: { top: -1.7, rects: [rect(998, 602, 967, 1043, -1.7)] },
 };
+// The castle stands on its own turned frame: the front faces back towards the path
+export const CASTLE = { pos: V(63.75, H4, -.35), yaw: THREE.MathUtils.degToRad(-58.5) };
 // little floating steps: [near corner px, left px, right px, height]
-export const STEPPERS = [[581, 267, 564, 593, 0], [606, 286, 592, 621, .2], [632, 307, 619, 649, .4], [744, 408, 726, 760, .2], [779, 377, 759, 799, .3], [824, 347, 803, 851, .4], [906, 326, 883, 928, .6], [933, 307, 918, 945, .8], [1190, 613, 1166, 1211, -1], [1233, 629, 1214, 1254, -1.2], [1276, 643, 1256, 1294, -1.2], [1240, 584, 1215, 1264, -.8]]
+export const STEPPERS = [[581, 268, 564, 593, 0], [606, 287, 592, 621, 0], [632, 308, 619, 649, .1], [744, 409, 726, 760, .2], [779, 378, 759, 799, .3], [824, 348, 803, 851, .4], [906, 327, 883, 928, .6], [933, 308, 918, 945, .8], [1190, 614, 1166, 1211, -1], [1233, 630, 1214, 1254, -1.2], [1276, 644, 1256, 1294, -1.2], [1240, 585, 1215, 1264, -.8]]
   .map(([x, y, l, r, h]) => ({ top: h, rects: [rect(x, y, l, r, h)] }));

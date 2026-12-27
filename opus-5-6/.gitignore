@@ -6,3 +6,5 @@ shots/*
 !shots/b-final.jpg
 !shots/b-critique-1.jpg
 !shots/b-critique-1-compare.jpg
+!shots/c-*.jpg
+!shots/b-check.jpg
