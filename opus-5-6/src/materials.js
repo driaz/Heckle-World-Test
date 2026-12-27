@@ -14,7 +14,7 @@ vec3 bumpN(vec3 N, vec3 P, float h){ vec3 sx=dFdx(P), sy=dFdy(P); vec3 r1=cross(
 float gH=0.; float gR=0.;
 `;
 // body: GLSL that edits `vec3 col`, may set gH (bump height, world units) and gR (roughness)
-function make(params, body, { doubleUp = false } = {}) {
+function make(params, body, { doubleUp = false, shade = 1 } = {}) { // shade < 1 softens received shadows
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...params });
   m.onBeforeCompile = s => {
     s.uniforms.uN = uniforms.uN; s.uniforms.uHaze = uniforms.uHaze;
@@ -26,7 +26,8 @@ function make(params, body, { doubleUp = false } = {}) {
       .replace('#include <normal_fragment_maps>', `${doubleUp ? 'normal=normalize((viewMatrix*vec4(normalize(vWN),0.)).xyz);' : ''}\n { vec3 bn=bumpN(normal,-vViewPosition,gH); normal=bn; }`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>\n gl_FragColor.rgb= vD.z<1. ? mix(gl_FragColor.rgb,uHaze,smoothstep(.58,1.,vD.z)*.9) : mix(gl_FragColor.rgb,vec3(.50,.78,.93),vD.z-1.);`);
   };
-  m.customProgramCacheKey = () => body + doubleUp; return m;
+  if (shade < 1) { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\(([^;]*)\) : 1\.0;/g, (_, a) => `directLight.color *= ( directLight.visible && receiveShadow ) ? mix(${(1 - shade).toFixed(2)},1.,getShadow(${a})) : 1.0;`)); }; }
+  m.customProgramCacheKey = () => body + doubleUp + shade; return m;
 }
 export function buildMaterials() {
   uniforms.uN.value = noiseTexture(512);
@@ -67,14 +68,19 @@ export function buildMaterials() {
     col=mix(col,mix(vec3(.10,.17,.012),vec3(.26,.33,.02),b.a),moss*.9);
     gR=.44+.22*(a.r-.5); vec4 hb=tb(q*vec3(1.,1.8,1.),w,.23), hc=tb(q*vec3(1.,2.2,1.)+1.7,w,.34); gH=hb.a*.014+hb.r*.013-smoothstep(.62,.78,hc.r)*.013;
   `);
-  M.wood = make({ roughness: .5 }, /* glsl */`
-    // grain runs along the axis stored per part: vD.y 0:x 1:y 2:z
-    vec3 q=vW; vec2 u= vD.y<.5? vec2(q.x*.10,(q.y+q.z)*.62) : vD.y<1.5? vec2(q.y*.10,(q.x+q.z)*.62) : vec2(q.z*.10,(q.x+q.y)*.62);
+  // grain runs along the axis stored per part: vD.y 0:x 1:y 2:z, 3+a: along a slope of angle a in the XY plane
+  const wood = streak => /* glsl */`
+    vec3 q=vW; float ca=cos(vD.y-3.), sa=sin(vD.y-3.);
+    vec2 u= vD.y<.5? vec2(q.x*.10,(q.y+q.z)*.62) : vD.y<1.5? vec2(q.y*.10,(q.x+q.z)*.62) : vD.y<2.5? vec2(q.z*.10,(q.x+q.y)*.62) : vec2((q.x*ca+q.y*sa)*.10,(q.y*ca-q.x*sa+q.z)*.62);
     u+=vD.w*5.1; vec4 a=tx(u,.42), b=tx(u*vec2(1.6,1.)+.4,.80);
     float ring=abs(fract(a.r*5.5)-.5)*2., line=1.-smoothstep(.04,.26,ring), lit=smoothstep(.0,.7,dot(vWN,SUN));
-    col*=mix(.80,1.26,smoothstep(.25,.75,b.r)); col*=mix(1.,.70,line);
+    col*=mix(.80,1.26,smoothstep(.25,.75,b.r)); col*=mix(1.,${(.70 - streak * .06).toFixed(2)},line);
+    ${streak ? `vec4 c=tx(u*vec2(.8,2.6)+.7,.62), d=tx(u*vec2(.5,1.3)+.1,.5);  // broad soft streaks, dark and honey, as painted
+    col*=mix(1.,.66,smoothstep(.54,.74,c.r)*${streak.toFixed(2)}); col=mix(col,col*vec3(1.30,1.20,1.02),smoothstep(.52,.72,d.r)*.8*${streak.toFixed(2)});` : ''}
     col=mix(col,col*1.55+vec3(.07,.045,.015),vD.x*(.25+.75*lit)*.9); gH=-line*.004+b.r*.004; gR=.46+.16*(b.r-.5);
-  `);
+  `;
+  M.wood = make({ roughness: .5 }, wood(0));
+  M.ramp = make({ roughness: .5 }, wood(1), { shade: .55 });
   M.leaf = make({ roughness: .5 }, /* glsl */`
     vec3 w=tw(vWN); vec4 a=tp(vW,w,.16), b=tp(vW,w,.34); float lit=smoothstep(-.1,.8,dot(vWN,SUN));
     vec4 k=tp(vW*vec3(1.,.7,1.),w,.85); col*=mix(.80,1.18,a.r*.5+b.a*.5); col=mix(col,vec3(.42,.46,.03),smoothstep(.84,.90,k.a)*.34*lit); col*=mix(vec3(.80,.94,1.02),vec3(1.12,1.05,.86),lit);

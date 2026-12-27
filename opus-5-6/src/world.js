@@ -10,7 +10,7 @@ const segD = (x, z, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, t = Math.ma
 // soft dirt field: 0.5 at radius r (world units) around a poly-line given in image pixels
 const path = (h, r, ...px) => { const p = px.map(q => un(q[0], q[1], h)); return (x, z) => { let d = 99; if (p.length === 1) d = Math.hypot(x - p[0].x, z - p[0].z); for (let i = 0; i < p.length - 1; i++) d = Math.min(d, segD(x, z, p[i], p[i + 1])); return Math.max(0, Math.min(1, .5 + (r - d) * .8)); }; };
 const either = (...f) => (x, z) => Math.max(...f.map(g => g(x, z)));
-const TAN = [col(190, 148, 100), col(178, 134, 88), col(168, 124, 80)], SHADE = [col(136, 112, 98), col(120, 96, 84), col(148, 116, 92), col(130, 92, 68)];
+const STEPDK = col(112, 98, 82), TAN = [col(190, 148, 100), col(178, 134, 88), col(168, 124, 80)], SHADE = [col(136, 112, 98), col(120, 96, 84), col(148, 116, 92), col(130, 92, 68)];
 
 export function buildWorld(scene, M, far) {
   const S = {}; for (const k of ['grass', 'stone', 'wood', 'leaf', 'vine', 'blade', 'petal', 'paint', 'gold', 'metal', 'decal', 'cloth', 'ramp']) S[k] = new Builder();
@@ -49,8 +49,12 @@ export function buildWorld(scene, M, far) {
   for (let i = 0; i < 2; i++) { const x0 = 3.0 + i * .46, y1 = .42 * (i + 1); slab(0, x0, 4.0, -.2, y1, -4.25, -3.15, pick(TAN)); slab(0, x0 + .02, 4.0, -.2, y1 - .01, -3.13, -2.05, pick(TAN)); grassCap(S.grass, [[x0 - .02, 4.1, -4.95, -4.25]], y1 + .03, { hem: .34, r: .15, seed: 40 + i }); }
   slab(0, 3.86, 4.75, .7, 1.31, -3.75, -2.75, GREYS[0]);
   // middle flight, climbing -Z
-  slab(0, 3.22, 4.08, 1.5, 2.36, -6.4, -5.52, GREYS[1], { wob: .03 }); slab(0, 3.20, 4.06, 1.5, 2.05, -6.2, -5.38, GREYS[2], { wob: .03 }); slab(0, 3.24, 4.10, 1.5, 1.84, -6, -5.02, GREYS[0], { wob: .03 });
-  slab(0, 3.28, 4.16, 1.6, 2.71, -7.0, -5.98, GREYS[2]); slab(0, 3.25, 4.15, 2.2, 2.70, -7.75, -7.05, GREYS[3]); slab(0, 4.2, 4.95, 2.2, 2.70, -8.1, -7.2, GREYS[0]);
+  // three separate steps: each drops, comes forward and shifts right, with a dark joint and its own tint
+  [[3.24, 4.12, 2.66, -6.7, -5.90, GREYS[2]], [3.44, 4.34, 2.33, -6.2, -5.56, GREYS[3]], [3.66, 4.54, 2.00, -5.9, -5.22, GREYS[0]]].forEach(([x0, x1, y, z0, z1, c], i) => {
+    slab(0, x0 + .05, x1 - .05, 1.5, y - .20, z0, z1 - .06, STEPDK, { wob: .01 }); slab(0, x0, x1, y - .24, y, z0, z1, c, { wob: .025 });
+    grassCap(S.grass, [[x1 - .04, x1 + .55 - i * .12, z0 + .25, z1 - .12]], y - .06, { hem: .30, r: .13, seed: 44 + i });
+  });
+  slab(0, 3.24, 4.12, 1.6, 2.70, -7.5, -6.74, GREYS[1]); slab(0, 3.3, 4.18, 2.2, 2.70, -8.2, -7.54, GREYS[3]); slab(0, 4.2, 4.95, 2.2, 2.70, -8.1, -7.2, GREYS[0]);
   // upper flight against the tower face
   const STEP = [[526, 612, 3.15, 347], [547, 657, 3.68, 318], [570, 642, 4.20, 288]];
   STEP.forEach(([a, b, h, py], i) => {
@@ -134,8 +138,8 @@ export function buildWorld(scene, M, far) {
   pl(1118, 288, 1.3, .6, 100); pl(1140, 292, 1.3, .4, 101, Y); pl(1198, 298, 1.3, .4, 102, Y); fl(1.3, [[1198, 296, .5, .12, WHITE], [995, 324, .12, .14, WHITE], [1005, 326, .1, .1, WHITE]]); pl(962, 308, 1.3, .36, 103); pl(1215, 300, 1.3, .3, 104);
   [[V(27.1, 1.6, -3.4), FR, 1.9, 20, { dens: 12, s: .19 }], [V(28.2, 1.6, -3.4), FR, 1.6, 21, { dens: 12, s: .19 }], [V(27.6, .2, -3.4), FR, .9, 22, { dens: 12 }], [V(25.0, 1.2, -4.2), LF, .8, 23], [V(25.0, -.4, -4.6), LF, .8, 24], [V(28.8, 1.6, -3.4), FR, .9, 25]].forEach(a => P.vine(S, ...a));
 
-  M.vine = M.leaf; M.ramp = M.wood;
-  const emit = (to, tag) => { for (const k in S) if (S[k].count) { const m = S[k].build(M[k], { cast: k !== 'decal', receive: k !== 'ramp' && k !== 'decal' }); m.name = tag + k; to.add(m); } };
+  M.vine = M.leaf;
+  const emit = (to, tag) => { for (const k in S) if (S[k].count) { const m = S[k].build(M[k], { cast: k !== 'decal', receive: k !== 'decal' }); m.name = tag + k; to.add(m); } };
   emit(scene, '');
   // ------------------------------------------------------------------ far islands: rocky, round-topped, dissolved in haze and drawn into the blurred backdrop
   for (const k in S) S[k] = new Builder();

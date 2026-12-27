@@ -145,15 +145,15 @@ export function flag(S, p, h, dir) {
 // plank ramp rising along +X from a to b, width along Z
 export function ramp(S, x0, y0, x1, y1, z0, z1) {
   const L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), E = new THREE.Matrix4().makeRotationZ(a), rot = new THREE.Matrix3().setFromMatrix4(E), W = z1 - z0, zc = (z0 + z1) / 2, r = rng(5), N = 8, cs = V(Math.cos(a), Math.sin(a), 0), up = V(-Math.sin(a), Math.cos(a), 0);
-  const pt = (s, u, z) => { const q = V(x0, y0, 0).addScaledVector(cs, s).addScaledVector(up, u); return [q.x, q.y, z]; }, sd = [col(250, 184, 102), col(244, 174, 92), col(252, 190, 110)], wd = [col(240, 172, 96), col(232, 160, 86), col(244, 180, 104)], dk = [col(188, 132, 76), col(176, 122, 68)];
-  rbox(S.wood, pt(L / 2, -.42, zc), [L - .1, .66, W - .12], .02, col(60, 38, 24), { rot, wob: 0, wear: 0 });
+  const pt = (s, u, z) => { const q = V(x0, y0, 0).addScaledVector(cs, s).addScaledVector(up, u); return [q.x, q.y, z]; }, sd = [col(224, 156, 84), col(208, 140, 72), col(228, 164, 92)], wd = [col(228, 160, 90), col(216, 146, 78), col(234, 168, 96)], dk = [col(168, 116, 68), col(152, 104, 60)], GR = 3 + a;
+  rbox(S.wood, pt(L / 2, -.38, zc), [L - .1, .56, W - .12], .02, col(60, 38, 24), { rot, wob: 0, wear: 0 });
   for (let i = 0; i < N; i++) {
     const l = L / N, s = (i + .5) * l, g = .022, B = W * .17;
     rbox(S.wood, pt(s, -.10, zc), [l - g, .24, W - 2 * B - g], .03, jitter(wd[i % 3], r, .06), { rot, m: 2, seed: r() * 9, wob: .006 });
-    for (const sg of [-1, 1]) for (const h of [-.25, .25]) { const e = zc + sg * (W / 2 - B / 2); rbox(S.wood, pt(s + h * l, -.085, e), [l / 2 - g, .25, B - g], .020, jitter(dk[(i + (h > 0)) % 2], r, .05), { rot, m: 0, seed: r() * 9, wob: .004 });
-      S.wood.geom(new THREE.CylinderGeometry(.030, .030, .01, 10), at(V(...pt(s + h * l, .043, e)), new THREE.Euler(0, 0, a)), col(58, 34, 18), { m: 0 }); }
+    for (const sg of [-1, 1]) for (const h of [-.25, .25]) { const e = zc + sg * (W / 2 - B / 2); rbox(S.wood, pt(s + h * l, -.085, e), [l / 2 - g, .25, B - g], .020, jitter(dk[(i + (h > 0)) % 2], r, .08), { rot, m: GR, seed: r() * 9, wob: .004 });
+      S.wood.geom(new THREE.CylinderGeometry(.030, .030, .01, 10), at(V(...pt(s + h * l, .043, e)), new THREE.Euler(0, 0, a)), col(58, 34, 18), { m: GR }); }
     // side: one course of thick flat blocks, joints staggered against the planks
-    for (const sg of [-1, 1]) rbox(S.wood, pt(Math.min(L - l * .27, s + l * .5), -.415, zc + sg * (W / 2 - .02)), [(i === N - 1 ? l * .5 : l) - g, .86, .12], .022, jitter(sd[i % 3], r, .04), { rot, m: 0, seed: r() * 9, wob: .004 });
+    for (const sg of [-1, 1]) rbox(S.wood, pt(Math.min(L - l * .27, s + l * .5), -.36, zc + sg * (W / 2 - .02)), [(i === N - 1 ? l * .5 : l) - g, .74, .12], .026, jitter(sd[i % 3], r, .07), { rot, m: GR, seed: r() * 9, wob: .006 });
     // painted arrow
     const sh = new THREE.Shape(); [[0, .27], [.43, -.05], [.20, -.03], [.24, -.26], [-.24, -.26], [-.20, -.03], [-.43, -.05]].forEach((q, k) => sh[k ? 'lineTo' : 'moveTo'](q[0], q[1])); sh.closePath(); const G = new THREE.ShapeGeometry(sh); const bas = new THREE.Matrix4().makeBasis(V(0, 0, 1), cs, up); const q = pt(s, .029, zc); S.decal.geom(G, bas.setPosition(q[0], q[1], q[2]), col(250, 232, 204));
   }
