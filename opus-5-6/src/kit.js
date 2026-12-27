@@ -14,20 +14,20 @@ export const TAN = [col(190, 148, 100), col(178, 134, 88), col(168, 124, 80)];
 const KINDS = ['grass', 'stone', 'wood', 'leaf', 'vine', 'blade', 'petal', 'paint', 'gold', 'metal', 'decal', 'cloth', 'ramp', 'glow'];
 const newSet = () => { const S = {}; for (const k of KINDS) S[k] = new Builder(); return S; };
 
-export function makeKit(calib, { simple = false } = {}) {
+export function makeKit(calib, { simple = false, pal, def = {} } = {}) { // def: terrace options used unless an island overrides them
   const { un } = calib, S = newSet(); let solids = [], caps = [], seed = 1;
   const K = { S, un, simple, calib };
   K.setFade = f => { for (const k in S) S[k].fade = f; };
   // soft dirt field: 0.5 at radius r (world units) around a poly-line given in image pixels
   K.pathW = (r, p) => (x, z) => { let d = 99; if (p.length === 1) d = Math.hypot(x - p[0].x, z - p[0].z); for (let i = 0; i < p.length - 1; i++) d = Math.min(d, segD(x, z, p[i], p[i + 1])); return Math.max(0, Math.min(1, .5 + (r - d) * .8)); };
   K.path = (h, r, ...px) => K.pathW(r, px.map(q => un(q[0], q[1], h)));
-  K.terrace = (rects, top, bottom, o = {}) => { const s = { rects, top: top - .1, bottom }; caps.push({ rects, top, o, s }); solids.push(s); return s; };
+  K.terrace = (rects, top, bottom, o = {}) => { o = { ...def, ...o }; const s = { rects, top: top - .1, bottom }; caps.push({ rects, top, o, s }); solids.push(s); return s; };
   // lean the masonry in towards the middle of the island as it goes down
   const taper = (c, y0, k) => { const f = (a, i, m) => m(...c.rects.map(r => r[i])), cx = (f(0, 0, Math.min) + f(0, 1, Math.max)) / 2, cz = (f(0, 2, Math.min) + f(0, 3, Math.max)) / 2; return (x, y, z) => { const q = 1 - k * Math.max(0, y0 - .25 - y); return [cx + (x - cx) * q, y, cz + (z - cz) * q]; }; };
   K.flush = () => { // build walls once every neighbour is known, so buried bricks are skipped
     for (const c of caps) { const o = c.o, others = solids.filter(s => s !== c.s); seed++; K.setFade(o.fade);
-      if (!o.noGrass) (simple ? plainCap : grassCap)(S.grass, c.rects, c.top, { dirt: o.dirt, hem: o.hem ?? .52, r: o.r ?? .30, seed });
-      let y = c.top - (o.hem ?? .52) * .66; const y0 = y; (o.tiers ?? [[0, c.top - c.s.bottom]]).forEach(([k, h, chh], i) => { const pal = i ? (o.pal2 ?? o.pal) : o.pal; S.stone.warp = o.taper ? taper(c, y0, o.taper) : null; if (simple) plainWall(S.stone, k ? inset(c.rects, k) : c.rects, y, y - h); else wall(S.stone, k ? inset(c.rects, k) : c.rects, y, y - h, { seed: seed * 9 + i, solids: others, ch: chh ?? o.ch, bw: i ? (o.bw2 ?? 1.7) : o.bw, pal, moss: i ? 0 : .55, bev: i ? .12 : .05 }); y -= h - .02; }); S.stone.warp = null;
+      if (!o.noGrass) (simple ? plainCap : grassCap)(S.grass, c.rects, c.top, { dirt: o.dirt, hem: o.hem ?? .52, r: o.r ?? .30, seed, blk: o.blk, cleft: o.cleft });
+      let y = c.top - (o.hem ?? .52) * .66; const y0 = y; (o.tiers ?? [[0, c.top - c.s.bottom]]).forEach(([k, h, chh], i) => { const pl = i ? (o.pal2 ?? o.pal ?? pal) : o.pal ?? pal; S.stone.warp = o.taper ? taper(c, y0, o.taper) : null; if (simple) plainWall(S.stone, k ? inset(c.rects, k) : c.rects, y, y - h); else wall(S.stone, k ? inset(c.rects, k) : c.rects, y, y - h, { seed: seed * 9 + i, solids: others, ch: chh ?? o.ch, bw: i ? (o.bw2 ?? 1.7) : o.bw, pal: pl, moss: i ? 0 : .55, bev: o.bev ?? (i ? .12 : .05) }); y -= h - .02; }); S.stone.warp = null;
       if (!o.noTufts && !simple) scatter(c, others); }
     solids = []; caps = [];
   };

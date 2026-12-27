@@ -11,12 +11,13 @@ const PALE = [col(214, 202, 184), col(204, 192, 174), col(220, 208, 190), col(19
 const WARM = [col(166, 134, 100), col(152, 120, 88), col(176, 144, 108), col(144, 114, 84), col(170, 142, 112)];
 const DARK = col(70, 60, 52), FLOOR = col(168, 154, 134);
 const TAU = Math.PI * 2;
-export const DIM = { tx: 4.72, tz: -1.25, tr: 1.52, shaft: 5.05, wallTop: 3.55, back: -3.75, arch: .98, archOut: 1.50, spring: 1.58, keepTop: 5.15, keepZ: -2.15 };
+export const DIM = { tx: 4.72, tz: -1.25, tr: 1.52, shaft: 4.85, wallTop: 3.55, back: -3.75, arch: .98, archOut: 1.50, spring: 1.58, keepTop: 5.15, keepZ: -2.15 };
 
+const lift = a => a.forEach(c => { c.r *= 1.34; c.g *= 1.27; c.b *= 1.18; }); lift(STONE); lift(PALE); lift(WARM); // the front faces away from the sun, so its stone is mixed lighter and warmer
 export function castle(S) {
   const r = rng(91), D = DIM, pick = p => p[(r() * p.length) | 0], box = (x0, x1, y0, y1, z0, z1, c, o = {}) => rbox(S.stone, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], .05, c, { wob: .022, seed: r() * 40, ...o });
   // torchlight baked into the masonry: warm falloff around each flame
-  const LIGHTS = [[-2.0, 1.75, .5, 1.5], [2.0, 1.75, .5, 1.5], [0, .7, -.2, 1.5]], warm = col(255, 170, 62), tmp = new THREE.Color();
+  const LIGHTS = [[-1.76, 1.75, .5, 1.6], [1.76, 1.75, .5, 1.6], [0, .7, -.2, 1.5]], warm = col(255, 170, 62), tmp = new THREE.Color();
   const lit = (x, y, z, c) => { let g = 0; for (const [a, b, d, R] of LIGHTS) g += Math.exp(-((x - a) ** 2 + (y - b) ** 2 + (z - d) ** 2) / (R * R * .42)); return g < .01 ? c : tmp.copy(c).lerp(warm, Math.min(.62, g * .62)).multiplyScalar(1 + g * .55); };
   S.stone.tint = lit; S.wood.tint = lit;
 
@@ -42,8 +43,8 @@ export function castle(S) {
   // arched window with a lit niche, on the front of a tower
   const arrow = (x, z, y) => {
     const w = .27, sp = .22; const sh = new THREE.Shape(); sh.moveTo(-w, -.42); sh.lineTo(w, -.42); sh.lineTo(w, sp); sh.quadraticCurveTo(w, sp + .24, 0, sp + .38); sh.quadraticCurveTo(-w, sp + .24, -w, sp); sh.closePath();
-    const g = new THREE.ShapeGeometry(sh, 8), m = new THREE.Matrix4().makeTranslation(x, y, z + .075); S.glow.geom(g, m, WHITE1, { colorFn: v => { const q = Math.exp(-((v.x / .17) ** 2 + ((v.y + .10) / .26) ** 2)); return new THREE.Color(.13 + 1.5 * q, .045 + .62 * q, .012 + .10 * q); } });
-    flame(x, y - .12, z + .13, .62);
+    const g = new THREE.ShapeGeometry(sh, 8), m = new THREE.Matrix4().makeTranslation(x, y, z + .075); S.glow.geom(g, m, WHITE1, { colorFn: v => { const q = Math.exp(-((v.x / .17) ** 2 + ((v.y + .10) / .26) ** 2)); return new THREE.Color(.10 + 1.1 * q, .032 + .40 * q, .008 + .05 * q); } });
+    flame(x, y - .10, z + .13, .95);
     for (const s of [-1, 1]) for (let i = 0; i < 2; i++) box(x + s * (w + .08) - .085, x + s * (w + .08) + .085, y - .46 + i * .36, y - .11 + i * .36, z - .18, z + .16, jitter(pick(PALE), r, .05), { wob: .008 });
     for (let i = 0; i < 5; i++) { const a = (i - 2) * .56, c = V(x + Math.sin(a) * (w + .09), y + sp + Math.cos(a) * (w + .14), z - .01); rbox(S.stone, [c.x, c.y, c.z], [.21, .17, .34], .03, jitter(pick(PALE), r, .05), { rot: rotZ(-a), wob: .008, seed: r() * 9 }); }
     box(x - w - .2, x + w + .2, y - .58, y - .44, z - .18, z + .22, pick(PALE), { wob: .008 });
@@ -97,22 +98,22 @@ export function castle(S) {
   box(-D.arch, D.arch, -.1, .05, -1.0, .3, col(206, 186, 156), { wob: 0 });
 
   // ---- torches
-  for (const s of [-1, 1]) { const x = s * 2.0, z = .28, m = (y, zz) => new THREE.Matrix4().makeTranslation(x, y, zz); S.metal.geom(new THREE.CylinderGeometry(.15, .07, .30, 8), m(1.52, z), col(96, 72, 46)); S.metal.geom(new THREE.CylinderGeometry(.17, .17, .05, 8), m(1.66, z), col(186, 140, 70)); S.metal.geom(new THREE.CylinderGeometry(.03, .03, .42, 6), m(1.22, z), col(70, 54, 40)); S.metal.geom(new THREE.BoxGeometry(.07, .3, .3), m(1.42, z - .15), col(70, 54, 40)); flame(x, 1.86, z, 1.35); }
+  for (const s of [-1, 1]) { const x = s * 1.76, z = .44, m = (y, zz) => new THREE.Matrix4().makeTranslation(x, y, zz); S.metal.geom(new THREE.CylinderGeometry(.15, .07, .30, 8), m(1.52, z), col(96, 72, 46)); S.metal.geom(new THREE.CylinderGeometry(.17, .17, .05, 8), m(1.66, z), col(186, 140, 70)); S.metal.geom(new THREE.CylinderGeometry(.03, .03, .42, 6), m(1.22, z), col(70, 54, 40)); S.metal.geom(new THREE.BoxGeometry(.07, .3, .3), m(1.42, z - .15), col(70, 54, 40)); flame(x, 1.94, z, 2.1); }
 
   // ---- banners with gold trim, a star, and a rod
-  for (const s of [-1, 1]) { const x = s * 2.92, top = 3.86, w = .60, h = 2.0, tip = .52, z = s < 0 ? .46 : .46, wave = (u, v) => Math.sin(v * 4.2 + s) * .035 * v + Math.cos(u * 3) * .02;
+  for (const s of [-1, 1]) { const x = s * 2.78, top = 3.86, w = .60, h = 2.0, tip = .52, z = s < 0 ? .46 : .46, wave = (u, v) => Math.sin(v * 4.2 + s) * .035 * v + Math.cos(u * 3) * .02;
     const panel = (B, k, dz, C) => { const NU = 8, NV = 14, o = B.count; for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const u = i / NU * 2 - 1, v = j / NV, W = w + k, y = top - v * (h + k + (tip) * (1 - Math.abs(u))); B.v(x + u * W, y, z + dz + wave(u, v), 0, .05, 1, C(u, v)); } for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const q = o + j * (NU + 1) + i; B.quad(q, q + NU + 1, q + NU + 2, q + 1); } };
     panel(S.petal, .10, 0, () => col(236, 168, 40)); panel(S.cloth, 0, .03, (u, v) => col(196, 30, 28).lerp(col(224, 48, 40), .5 + .5 * Math.sin(u * 3 + v * 2)));
-    const g = P.star(.36, .165, .03, .012); S.petal.geom(g, new THREE.Matrix4().makeTranslation(x, top - 1.12, z + .07), col(250, 244, 232));
+    const g = P.star(.44, .20, .03, .012); S.petal.geom(g, new THREE.Matrix4().makeTranslation(x, top - 1.12, z + .07), col(250, 244, 232));
     const rod = new THREE.CylinderGeometry(.055, .055, 1.72, 10); rod.rotateZ(Math.PI / 2); S.gold.geom(rod, new THREE.Matrix4().makeTranslation(x, top + .02, z + .02), col(240, 170, 40)); for (const e of [-1, 1]) S.gold.geom(P.ballG, new THREE.Matrix4().makeScale(.10, .10, .10).setPosition(x + e * .88, top + .02, z + .02), col(255, 196, 50)); }
 
   // ---- ivy, planters and fallen stones round the foot
-  const leafRow = (cx, cz, R, pts, n, k = 1) => { const cv = new THREE.CatmullRomCurve3(pts.map(([a, y]) => V(a, y, 0))); for (let i = 0; i < n; i++) { const q = cv.getPoint((i + r()) / n), a = q.x + (r() - .5) * .22, y = q.y + (r() - .5) * .34, nn = V(Math.sin(a), .35, Math.cos(a)).normalize(); P.leaf(S, V(cx + Math.sin(a) * (R + .07), y, cz + Math.cos(a) * (R + .07)), nn, .30 * k * (.7 + r() * .7), col(64, 120, 26).lerp(col(166, 190, 48), r() ** 1.4), Math.PI + (r() - .5) * 2); } };
+  const leafRow = (cx, cz, R, pts, n, k = 1) => { const cv = new THREE.CatmullRomCurve3(pts.map(([a, y]) => V(a, y, 0))); for (let i = 0; i < n; i++) { const q = cv.getPoint((i + r()) / n), a = q.x + (r() - .5) * .22, y = q.y + (r() - .5) * .34, nn = V(Math.sin(a), .35, Math.cos(a)).normalize(); P.leaf(S, V(cx + Math.sin(a) * (R + .07), y, cz + Math.cos(a) * (R + .07)), nn, .30 * k * (.7 + r() * .7), col(56, 108, 24).lerp(col(134, 166, 40), r() ** 1.6), Math.PI + (r() - .5) * 2); } };
   leafRow(-D.tx, D.tz, D.tr, [[-.75, 2.25], [-.3, 2.05], [.1, 2.35], [.55, 2.2], [1.1, 2.5]], 46); leafRow(-D.tx, D.tz, D.tr, [[-.1, 2.2], [.0, 1.6], [.08, 1.1]], 18); leafRow(-D.tx, D.tz, D.tr, [[-1.2, 4.4], [-1.1, 3.4], [-1.3, 2.6]], 22, .8);
-  leafRow(D.tx, D.tz, D.tr, [[.35, 2.0], [.5, 1.4], [.45, .7]], 34, 1.5); leafRow(D.tx, D.tz, D.tr, [[1.05, 4.0], [1.0, 3.2]], 10, .8); leafRow(-D.tx, D.tz, D.tr, [[3.0, 3.9], [3.2, 2.4], [2.9, 1.2]], 26);
+  leafRow(D.tx, D.tz, D.tr, [[.45, 1.9], [.6, 1.3], [.55, .6]], 26, 1.0); leafRow(D.tx, D.tz, D.tr, [[1.05, 4.0], [1.0, 3.2]], 10, .8); leafRow(-D.tx, D.tz, D.tr, [[3.0, 3.9], [3.2, 2.4], [2.9, 1.2]], 26);
   for (const [x, z, a, b, h] of [[-2.55, .75, .95, .62, .62], [2.75, .85, .95, .62, .72], [-3.4, .55, .5, .5, .4], [3.65, .95, 1.15, .5, .40]]) { box(x - a / 2, x + a / 2, -.05, h * .55, z - b / 2, z + b / 2, pick(PALE), { wob: .05 }); box(x - a / 2 + .06, x + a / 2 + .05, h * .54, h, z - b / 2, z + b / 2 - .05, pick(STONE), { wob: .05 }); }
   for (const [x, z, s, h] of [[6.55, -.7, .95, .55], [6.65, -.75, .85, 1.12], [6.3, .1, .7, .38], [7.2, -.3, .6, .4]]) box(x - s / 2, x + s / 2, h - .58, h, z - s * .42, z + s * .42, jitter(pick(STONE), r, .06), { wob: .05 });
   S.stone.tint = null; S.wood.tint = null;
   // where the glow halos go: [x, y, z, size, r, g, b]
-  return { halos: [[-2.0, 1.9, .42, 2.1, 1, .60, .20], [2.0, 1.9, .42, 2.1, 1, .60, .20], [-D.tx, 3.65, D.tz + D.tr + .2, 1.2, 1, .5, .14], [D.tx, 3.65, D.tz + D.tr + .2, 1.2, 1, .5, .14], [0, .55, -.35, 1.7, 1, .72, .36]], flagBase: V(0, D.keepTop + .08, D.keepZ) };
+  return { halos: [[-1.76, 1.95, .6, 2.6, 1, .60, .20], [1.76, 1.95, .6, 2.6, 1, .60, .20], [-D.tx, 3.65, D.tz + D.tr + .2, 1.2, 1, .5, .14], [D.tx, 3.65, D.tz + D.tr + .2, 1.2, 1, .5, .14], [0, .55, -.35, 1.7, 1, .72, .36]], flagBase: V(0, D.keepTop + .08, D.keepZ) };
 }

@@ -24,7 +24,7 @@ export function outline(rs) {
 const topH = (x, z) => (fbm2(x * .9, z * .9, 3) - .5) * .10 + (n2(x * 5, z * 5) - .5) * .03;
 export let R = .30;
 
-export function grassCap(B, rects, y, { dirt = () => 0, hem = .52, seed = 1, r = .30 } = {}) {
+export function grassCap(B, rects, y, { dirt = () => 0, hem = .52, seed = 1, r = .30, blk = .92, cleft = 1 } = {}) { // blk: length of a moss block, cleft: depth of the seams between them
   R = r; const lo = lod.q < .8, HN = lo ? 4 : 7, BV = lo ? 3 : 5, fine = .13 / Math.max(.4, lod.q), step = .045 / lod.q; // coarser sampling when the scene is seen from afar
   const white = new THREE.Color(1, 1, 1);
   // ---- top sheet
@@ -42,7 +42,7 @@ export function grassCap(B, rects, y, { dirt = () => 0, hem = .52, seed = 1, r =
     ed.forEach((e, i) => {
       const { a, b, d, nn, l } = e, S = e.startCvx, T = e.endCvx, len = l - (S ? R : 0) - (T ? R : 0);
       // block seams on this edge
-      const m = .32, usable = len - 2 * m, k = usable > .3 ? Math.max(1, Math.round(usable / .92)) : 0, cu = []; if (k) for (let q = 0; q <= k; q++) cu.push(m + usable * (q + (q && q < k ? (r() - .5) * .45 : 0)) / k); else if (len > .5) cu.push(len / 2);
+      const m = Math.min(.32, blk * .35), usable = len - 2 * m, k = usable > .3 ? Math.max(1, Math.round(usable / blk)) : 0, cu = []; if (k) for (let q = 0; q <= k; q++) cu.push(m + usable * (q + (q && q < k ? (r() - .5) * .45 : 0)) / k); else if (len > .5) cu.push(len / 2);
       const N = Math.max(2, Math.ceil(len / step)); let ci = 0; const s0 = s;
       let ts = Array.from({ length: N + 1 }, (_, q) => q / N);
       if (lo) { const w = .06; ts = ts.filter(t => !cu.some(c => Math.abs(t * len - c) < w * 1.4) || t === 0 || t === 1); for (const c of cu) for (const o of [-w, -.018, .018, w]) { const t = (c + o) / len; if (t > .001 && t < .999) ts.push(t); } ts.sort((a, b) => a - b); } // keep the block seams crisp
@@ -68,8 +68,8 @@ export function grassCap(B, rects, y, { dirt = () => 0, hem = .52, seed = 1, r =
         let o, yy, w; if (v < nTop) [o, yy, w] = prof[v]; else { const t = (v - nTop + 1) / HN; w = 1; if (t <= 1) { yy = -RR - (Lh - RR) * t; o = R + ov - .02 * t - .05 * Math.max(0, t - .7) / .3; } else { yy = -Lh + .03; o = R - .06; } }
         const [bx, bz] = q.pos(o), lump = (n3(bx * 1.9, yy * 1.6, bz * 1.9) - .5) * .06;
         const down = v >= nTop ? (v - nTop + 1) / (HN + 1) : 0;
-        o += w * (lump + (h1 - .5) * .09 - seam * .075 - soft * .022 + down * down * (lobe - .8) * .085);
-        const [x, z] = q.pos(o); yy += w * ((h2 - .5) * .05 * (1 - down) - seam * .05 * (1 - down)) + (1 - down) * topH(x, z) * (1 - w * .5) - (v < nTop ? (1 - w) * .03 * THREE.MathUtils.smoothstep(dirt(x, z), .45, .6) : 0);
+        o += w * (lump + (h1 - .5) * .09 - (seam * .075 + soft * .022) * cleft + down * down * (lobe - .8) * .085);
+        const [x, z] = q.pos(o); yy += w * ((h2 - .5) * .05 * (1 - down) - seam * .05 * cleft * (1 - down)) + (1 - down) * topH(x, z) * (1 - w * .5) - (v < nTop ? (1 - w) * .03 * THREE.MathUtils.smoothstep(dirt(x, z), .45, .6) : 0);
         row.push([x, y + yy, z, v < nTop ? 1 : 1 - down * 1.05, seam * Math.min(1, w * 1.5), w]);
       }
       return row;

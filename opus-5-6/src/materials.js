@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { noiseTexture } from './noise.js';
-export const uniforms = { uN: { value: null }, uHaze: { value: new THREE.Color().setRGB(.44, .62, .84, THREE.SRGBColorSpace) } };
+// uFade: slate tint, slate darkening, where the sky haze starts, haze strength
+export const uniforms = { uN: { value: null }, uFade: { value: new THREE.Vector4(.86, .30, .58, .90) }, uHaze: { value: new THREE.Color().setRGB(.44, .62, .84, THREE.SRGBColorSpace) } };
 const common = /* glsl */`
-varying vec3 vW; varying vec3 vWN; varying vec4 vD; uniform sampler2D uN; uniform vec3 uHaze;
+varying vec3 vW; varying vec3 vWN; varying vec4 vD; uniform sampler2D uN; uniform vec3 uHaze; uniform vec4 uFade;
 vec2 pl(vec3 p, vec3 n){ vec3 a=abs(n); return a.y>max(a.x,a.z)? p.xz : (a.x>a.z? p.zy : p.xy); }
 float foot(){ return max(length(dFdx(vW)),length(dFdy(vW))); }
 vec4 tx(vec2 u, float s){ return textureLod(uN, u*s, log2(foot()*s*512.)-.2); }
@@ -17,7 +18,7 @@ float gH=0.; float gR=0.;
 function make(params, body, { doubleUp = false, shade = 1 } = {}) { // shade < 1 softens received shadows
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...params });
   m.onBeforeCompile = s => {
-    s.uniforms.uN = uniforms.uN; s.uniforms.uHaze = uniforms.uHaze;
+    s.uniforms.uN = uniforms.uN; s.uniforms.uHaze = uniforms.uHaze; s.uniforms.uFade = uniforms.uFade;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aD; varying vec3 vW; varying vec3 vWN; varying vec4 vD;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
  #ifdef USE_INSTANCING
@@ -27,10 +28,10 @@ function make(params, body, { doubleUp = false, shade = 1 } = {}) { // shade < 1
  #endif
  vD=aD;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + common)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n vec3 col=diffuseColor.rgb; gR=roughness; { ${body} } if(vD.z<1.){ float sl=smoothstep(0.,.62,vD.z); col=mix(col,vec3(dot(col,vec3(.35,.5,.15)))*vec3(.62,.82,1.12)+vec3(.012,.022,.038),sl*.86); col*=1.-.30*sl; } diffuseColor.rgb=col;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n vec3 col=diffuseColor.rgb; gR=roughness; { ${body} } if(vD.z<1.){ float sl=smoothstep(0.,.62,vD.z); col=mix(col,vec3(dot(col,vec3(.35,.5,.15)))*vec3(.62,.82,1.12)+vec3(.012,.022,.038),sl*uFade.x); col*=1.-uFade.y*sl; } diffuseColor.rgb=col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);')
       .replace('#include <normal_fragment_maps>', `${doubleUp ? 'normal=normalize((viewMatrix*vec4(normalize(vWN),0.)).xyz);' : ''}\n { vec3 bn=bumpN(normal,-vViewPosition,gH); normal=bn; }`)
-      .replace('#include <fog_fragment>', `#include <fog_fragment>\n gl_FragColor.rgb= vD.z<1. ? mix(gl_FragColor.rgb,uHaze,smoothstep(.58,1.,vD.z)*.9) : mix(gl_FragColor.rgb,vec3(.50,.78,.93),vD.z-1.);`);
+      .replace('#include <fog_fragment>', `#include <fog_fragment>\n gl_FragColor.rgb= vD.z<1. ? mix(gl_FragColor.rgb,uHaze,smoothstep(uFade.z,1.,vD.z)*uFade.w) : mix(gl_FragColor.rgb,vec3(.50,.78,.93),vD.z-1.);`);
   };
   if (shade < 1) { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\(([^;]*)\) : 1\.0;/g, (_, a) => `directLight.color *= ( directLight.visible && receiveShadow ) ? mix(${(1 - shade).toFixed(2)},1.,getShadow(${a})) : 1.0;`)); }; }
   m.customProgramCacheKey = () => body + doubleUp + shade; return m;

@@ -5,11 +5,11 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildMaterials } from './materials.js';
+import { buildMaterials, uniforms } from './materials.js';
 import { buildEnv } from './sky.js';
 // Renderer, lights, post passes, capture hooks and orbit controls, shared by both pages.
 // A page passes its camera, its fog and shadow extents, and a build() that fills the scenes.
-export function stage({ calib, cams = {}, fog, shadow, build, ao: aoCfg = {}, orbit: orbitCfg = null, tick = () => {} }) {
+export function stage({ calib, cams = {}, fog, shadow, build, ao: aoCfg = {}, orbit: orbitCfg = null, tick = () => {}, light = {} }) {
   const q = new URLSearchParams(location.search), capture = q.has('capture'), { fov, eye, forward } = calib, orbit = q.has('orbit') ? orbitCfg : null;
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: capture });
   renderer.setPixelRatio(+(q.get('ss') ?? (capture ? 2 : Math.max(1.5, Math.min(devicePixelRatio, 2))))); document.body.appendChild(renderer.domElement);
@@ -25,13 +25,13 @@ export function stage({ calib, cams = {}, fog, shadow, build, ao: aoCfg = {}, or
     sp.theta += THREE.MathUtils.degToRad(n('az', 0)); sp.phi = Math.PI / 2 - THREE.MathUtils.degToRad(n('el', 90 - THREE.MathUtils.radToDeg(sp.phi))); sp.radius = n('dist', sp.radius);
     cam.position.setFromSpherical(sp).add(orbit.target); cam.lookAt(orbit.target);
   }
-  const M = buildMaterials();
-  scene.environment = buildEnv(renderer); scene.environmentIntensity = .30; const studio = buildEnv(renderer, true); for (const k of ['gold', 'metal', 'paint']) M[k].envMap = k === 'paint' ? scene.environment : studio;
+  const M = buildMaterials(); if (light.fade) uniforms.uFade.value.set(...light.fade); if (light.haze) uniforms.uHaze.value.setRGB(...light.haze, THREE.SRGBColorSpace);
+  scene.environment = buildEnv(renderer); scene.environmentIntensity = light.env ?? .30; const studio = buildEnv(renderer, true); for (const k of ['gold', 'metal', 'paint']) M[k].envMap = k === 'paint' ? scene.environment : studio;
   scene.fog = new THREE.Fog(new THREE.Color().setRGB(.60, .80, .98, THREE.SRGBColorSpace), ...fog);
-  const sunT = shadow.target, sun = new THREE.DirectionalLight(new THREE.Color(1, .89, .66), 4.7);
+  const sunT = shadow.target, sun = new THREE.DirectionalLight(new THREE.Color(1, .89, .66), light.sun ?? 4.7);
   sun.position.copy(sunT).add(new THREE.Vector3(.50, .95, .62).normalize().multiplyScalar(shadow.dist)); sun.target.position.copy(sunT); sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, shadow.box); sun.shadow.bias = -.0004; sun.shadow.normalBias = shadow.normalBias ?? .03; sun.shadow.radius = 3;
-  scene.add(sun, sun.target, new THREE.HemisphereLight(new THREE.Color(.62, .80, 1), new THREE.Color(.42, .36, .27), .92));
+  scene.add(sun, sun.target, new THREE.HemisphereLight(new THREE.Color(.62, .80, 1), new THREE.Color(.42, .36, .27), light.sky ?? .92));
   const fill = new THREE.DirectionalLight(new THREE.Color(.62, .74, 1), .30); fill.position.set(-8, 4, 5); scene.add(fill);
   const far = new THREE.Scene(); far.fog = scene.fog; far.environment = scene.environment; far.environmentIntensity = .3;
   build({ bg, scene, far, M, q, cam });

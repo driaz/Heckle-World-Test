@@ -38,7 +38,7 @@ export function tree(S, pos, h, seed = 1) {
 }
 
 // Ball of broad overlapping leaves: a scalloped cap, then rings of leaves tucked under it like shingles.
-export function bush(S, pos, R, seed = 1, { flowers = 8, tone = 'deep', view = V(-.5, .30, .81), big = false, rings, fs = 1 } = {}) {
+export function bush(S, pos, R, seed = 1, { flowers = 8, tone = 'deep', view = V(-.5, .30, .81), big = false, rings, fs = 1, all = 0 } = {}) { // all: spread this many flowers over the whole ball instead of one side
   const r = rng(seed * 31), D2 = Math.PI / 180, TAU = Math.PI * 2;
   const [A, C] = { deep: [col(20, 92, 40), col(74, 156, 54)], pale: [col(46, 122, 42), col(142, 188, 72)], olive: [col(44, 108, 32), col(142, 184, 64)], fresh: [col(22, 104, 40), col(88, 176, 62)] }[tone];
   rings ??= big ? [[74, 7, 30, 30], [98, 8, 28, 28], [122, 8, 28, 28], [144, 7, 26, 30]] : [[48, 7, 26, 28], [70, 10, 25, 21], [92, 11, 24, 19], [114, 11, 24, 19], [136, 9, 24, 22]];
@@ -49,6 +49,8 @@ export function bush(S, pos, R, seed = 1, { flowers = 8, tone = 'deep', view = V
     const p = d.clone().multiplyScalar(R * (.86 + best)); p.y = Math.max(p.y * .97, -R * .72);
     return { p: p.add(V(pos.x, pos.y + R * .70, pos.z)), c: A.clone().lerp(C, clamp(.12 + .55 * (d.y * .5 + .5) + (id - .5) * .35 + .16 * al)), e: sst(.70, .86, edge) * (1 - sst(.88, .97, edge)) * .8, m: clamp(sst(.88, 1, edge) * .85 + (edge === 0 && best < -.1 ? 1 : 0) + .45 * (1 - sst(-.9, -.1, al))) };
   });
+  for (let i = 0; i < all; i++) { const y = .92 - 1.25 * (i + .5) / all, a = i * 2.39996 + seed, q = Math.sqrt(1 - y * y), d = V(Math.cos(a) * q, y, Math.sin(a) * q); blossom(S, d.clone().multiplyScalar(R * 1.0).add(V(pos.x, pos.y + R * .70, pos.z)), d, (.075 + r() * .035) * fs, YEL, col(236, 150, 30), r); }
+  if (all) return;
   const sd = V(-view.z, 0, view.x).normalize(), up = V().crossVectors(sd, view).normalize(); if (up.y < 0) up.negate();
   for (let i = 0; i < flowers; i++) { const q = Math.sqrt((i + .6) / flowers) * .92, f = i * 2.39996 + seed, d = view.clone().normalize().multiplyScalar(Math.sqrt(1 - q * q * .8)).addScaledVector(sd, Math.cos(f) * q).addScaledVector(up, Math.sin(f) * q * .8).normalize(); blossom(S, d.clone().multiplyScalar(R * 1.0).add(V(pos.x, pos.y + R * .70, pos.z)), d, (.068 + r() * .034) * fs, YEL, col(222, 120, 20), r); }
 }
@@ -137,9 +139,9 @@ export function qblock(S, p, s, seed) {
     S.paint.geom(new THREE.CylinderGeometry(.062, .062, .012, 14), at(q, Q), col(96, 48, 10)); S.metal.geom(ballG, at(q, Q, V(.042, .026, .042)), col(150, 104, 60));
   }
 }
-export function flag(S, p, h, dir, { base = true, k = 1 } = {}) { // k scales the cloth
-  if (base) rbox(S.paint, [p.x, p.y + .20, p.z], [1.05, .46, 1.05], .06, col(236, 232, 224), { wob: .008 }); const top = p.y + h;
-  S.paint.geom(new THREE.CylinderGeometry(.085, .115, h - .4, 20), at(V(p.x, p.y + .4 + (h - .4) / 2, p.z)), col(244, 242, 238)); for (const y of [.55, h * .56]) S.paint.geom(new THREE.CylinderGeometry(.125, .125, .05, 20), at(V(p.x, p.y + y, p.z)), col(210, 204, 196));
+export function flag(S, p, h, dir, { base = true, k = 1, bs = 1 } = {}) { // k scales the cloth
+  if (base) rbox(S.paint, [p.x, p.y + .20 * bs, p.z], [1.05 * bs, .46 * bs, 1.05 * bs], .06, col(236, 232, 224), { wob: .008 }); const top = p.y + h, y0b = base ? .4 * bs : 0;
+  S.paint.geom(new THREE.CylinderGeometry(.085, .115, h - y0b, 20), at(V(p.x, p.y + y0b + (h - y0b) / 2, p.z)), col(244, 242, 238)); for (const y of [y0b + .15, h * .56]) S.paint.geom(new THREE.CylinderGeometry(.125, .125, .05, 20), at(V(p.x, p.y + y, p.z)), col(210, 204, 196));
   S.gold.geom(ballG, at(V(p.x, top + .14, p.z), null, .21), col(255, 186, 30));
   const n = V(-dir.z, 0, dir.x), o = S.cloth.count, NU = 26, NV = 14, y1 = top - .10, y0 = top - .10 - 1.32 * k, P = (i, j) => { const u = i / NU, v = j / NV, a = lerp(y1, lerp(y1, y0, .52), u), b = lerp(y0, lerp(y1, y0, .56), u); return V(p.x, lerp(a, b, v), p.z).addScaledVector(dir, .08 + u * 1.75 * k).addScaledVector(n, Math.sin(u * 5.2 + v * .9) * .13 * u); };
   for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const q = P(i, j), a = P(i + 1, j).sub(P(i - 1, j)), b = P(i, j + 1).sub(P(i, j - 1)), m = b.cross(a).normalize(); S.cloth.v(q.x, q.y, q.z, m.x, m.y, m.z, col(150, 18, 24).lerp(col(236, 56, 48), sst(-.9, .9, Math.cos(i / NU * 6.6 + j / NV * 1.2 + .5)))); }
@@ -147,7 +149,7 @@ export function flag(S, p, h, dir, { base = true, k = 1 } = {}) { // k scales th
 }
 // plank ramp rising along +X from a to b, width along Z
 export function ramp(S, x0, y0, x1, y1, z0, z1) {
-  const L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), E = new THREE.Matrix4().makeRotationZ(a), rot = new THREE.Matrix3().setFromMatrix4(E), W = z1 - z0, zc = (z0 + z1) / 2, r = rng(5), N = 8, cs = V(Math.cos(a), Math.sin(a), 0), up = V(-Math.sin(a), Math.cos(a), 0);
+  const L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), E = new THREE.Matrix4().makeRotationZ(a), rot = new THREE.Matrix3().setFromMatrix4(E), W = z1 - z0, zc = (z0 + z1) / 2, r = rng(5), N = Math.max(5, Math.round(L / .654)), cs = V(Math.cos(a), Math.sin(a), 0), up = V(-Math.sin(a), Math.cos(a), 0);
   const pt = (s, u, z) => { const q = V(x0, y0, 0).addScaledVector(cs, s).addScaledVector(up, u); return [q.x, q.y, z]; }, sd = [col(224, 156, 84), col(208, 140, 72), col(228, 164, 92)], wd = [col(228, 160, 90), col(216, 146, 78), col(234, 168, 96)], dk = [col(168, 116, 68), col(152, 104, 60)], GR = 3 + a;
   rbox(S.wood, pt(L / 2, -.38, zc), [L - .1, .56, W - .12], .02, col(60, 38, 24), { rot, wob: 0, wear: 0 });
   for (let i = 0; i < N; i++) {
@@ -158,7 +160,7 @@ export function ramp(S, x0, y0, x1, y1, z0, z1) {
     // side: one course of thick flat blocks, joints staggered against the planks
     for (const sg of [-1, 1]) rbox(S.wood, pt(Math.min(L - l * .27, s + l * .5), -.36, zc + sg * (W / 2 - .02)), [(i === N - 1 ? l * .5 : l) - g, .74, .12], .026, jitter(sd[i % 3], r, .07), { rot, m: GR, seed: r() * 9, wob: .006 });
     // painted arrow
-    const sh = new THREE.Shape(); [[0, .27], [.43, -.05], [.20, -.03], [.24, -.26], [-.24, -.26], [-.20, -.03], [-.43, -.05]].forEach((q, k) => sh[k ? 'lineTo' : 'moveTo'](q[0], q[1])); sh.closePath(); const G = new THREE.ShapeGeometry(sh); const bas = new THREE.Matrix4().makeBasis(V(0, 0, 1), cs, up); const q = pt(s, .029, zc); S.decal.geom(G, bas.setPosition(q[0], q[1], q[2]), col(250, 232, 204));
+    const sh = new THREE.Shape(); [[0, .27], [.43, -.05], [.20, -.03], [.24, -.26], [-.24, -.26], [-.20, -.03], [-.43, -.05]].forEach((q, k) => sh[k ? 'lineTo' : 'moveTo'](q[0], q[1])); sh.closePath(); const G = new THREE.ShapeGeometry(sh); G.scale(1, Math.min(1, l / .60), 1); const bas = new THREE.Matrix4().makeBasis(V(0, 0, 1), cs, up); const q = pt(s, .029, zc); S.decal.geom(G, bas.setPosition(q[0], q[1], q[2]), col(250, 232, 204));
   }
 }
 // Plank bridge hanging between two points on top of their islands: sagging boards, posts at both ends, rope on the sides asked for.

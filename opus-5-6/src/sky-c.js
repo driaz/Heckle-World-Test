@@ -19,11 +19,11 @@ const CLOUDS = [ // far and soft first
 const HAZE = [[150, 400, 640, 260, .30], [520, 470, 700, 260, .34], [900, 430, 700, 240, .32], [1560, 470, 560, 300, .40], [1330, 620, 640, 220, .26], [760, 600, 560, 200, .22], [60, 560, 420, 240, .34], [1080, 220, 420, 120, .30], [620, 330, 560, 120, .20], [1540, 720, 480, 160, .30], [360, 900, 560, 160, .24], [1180, 860, 760, 200, .30]];
 // sky colour by height above the horizon, read off clear patches of the reference; the tail covers views the painting never shows
 const dome = `varying vec3 d; void main(){ float e=asin(clamp(normalize(d).y,-1.,1.))*57.2958;
-  vec3 zen=vec3(.08,.42,.93), top=vec3(.205,.640,.992), hi=vec3(.37,.735,.992), mid=vec3(.50,.810,.992), pale=vec3(.63,.862,.992), low=vec3(.545,.815,.985), deep=vec3(.48,.765,.965);
+  vec3 zen=vec3(0.021,0.169,0.803), top=vec3(0.088,0.489,1.236), hi=vec3(0.214,0.684,1.276), mid=vec3(0.361,0.837,1.311), pale=vec3(0.524,0.964,1.344), low=vec3(0.399,0.829,1.312), deep=vec3(0.279,0.668,1.178); // linear, pre-distorted so the final grade lands on the painted colours
   vec3 c=mix(zen,top,smoothstep(20.,-7.,e)); c=mix(c,hi,smoothstep(-8.6,-12.,e)); c=mix(c,mid,smoothstep(-11.5,-14.5,e)); c=mix(c,pale,smoothstep(-14.5,-19.,e)); c=mix(c,low,smoothstep(-21.,-25.,e)); c=mix(c,deep,smoothstep(-25.,-40.,e));
-  gl_FragColor=vec4(pow(c,vec3(2.2)),1.); }`;
+  gl_FragColor=vec4(c,1.); }`;
 export function buildSkyC(bg) {
   const a0 = Math.atan2(C.forward.x, C.forward.z), mid = new THREE.Vector3(36, 0, -6), pos = (a, R, y) => new THREE.Vector3(mid.x + Math.sin(a0 + a) * R, y, mid.z + Math.cos(a0 + a) * R), big = [27, 29, 30, 24, 31, 32, 28, 14, 11], around = [];
   for (let i = 0; i < 30; i++) { const a = .62 + i / 29 * (Math.PI * 2 - 1.24), k = big[(i * 5) % big.length], low = i % 3; around.push([k, pos(a, 270 + (i * 53) % 90, [-62, -8, 34][low] + (i * 17) % 22), [120, 78, 54][low] * (.8 + (i * 7) % 5 * .12), [.92, .8, .7][low]]); }
-  return buildSky(bg, { calib: C, dome, haze: HAZE, clouds: CLOUDS, around, d0: 400, sorted: false, white: 1.28 });
+  return buildSky(bg, { calib: C, dome, haze: HAZE, clouds: CLOUDS, around, d0: 400, sorted: false, white: 1.45 });
 }
