@@ -4,13 +4,13 @@
 
 | | |
 |---|---|
-| Time | about 35 minutes of a 2 hour budget (01:14 to 01:49 UTC, 27 Dec 2026). Stopped early because the full frame reads as the reference. |
+| Time | about 33 minutes of a 2 hour budget (01:14 to 01:47 UTC, 27 Dec 2026). Stopped early because the full frame reads as the reference. |
 | Triangles, fixed camera | 1,383,281 (cap 2,000,000) |
 | Draw calls, fixed camera | 96 (cap 400) |
 | With shadow and post passes | 3,885,704 triangles, 200 draw calls |
 | Assets loaded | none; the page never loads the reference |
 
-Counts are from the renderer for the fixed view. The six other views I captured of the finished scene were all lower or the same.
+Counts are from the renderer for the fixed view. The four other views saved in `shots/` (two close-ups, two orbit views) were all lower.
 
 ## Run it
 
