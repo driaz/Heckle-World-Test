@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, col, jitter } from './builder.js';
+import { col, jitter, lod } from './builder.js';
 import { rng, hash, n3, fbm2 } from './noise.js';
 import { rbox } from './terrain.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M4 = () => new THREE.Matrix4(), UP = V(0, 1, 0);
@@ -12,15 +12,16 @@ function sweep(B, nu, nv, fn, closed = true) {
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const q = pts[i * (nv + 1) + j]; a.subVectors(g(i + 1, j), g(i - 1, j)); b.subVectors(g(i, j + 1), g(i, j - 1)); b.cross(a).normalize(); if (b.lengthSq() < .5) b.set(0, 1, 0); B.v(q.p.x, q.p.y, q.p.z, b.x, b.y, b.z, q.c, q.e ?? 0, q.m ?? 0, 0); }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const k = o + i * (nv + 1) + j; B.quad(k, k + 1, k + nv + 2, k + nv + 1); }
 }
+const seg = (n, min = 3) => Math.max(min, Math.round(n * Math.min(1, lod.q))); // segment count at the current detail level
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 
 export function tree(S, pos, h, seed = 1) {
   const r = rng(seed), { leaf, wood } = S, k = h / 4.6, bark = col(134, 94, 54), bark2 = col(92, 60, 34);
-  sweep(wood, 72, 12, (u, v) => { const a = -u * Math.PI * 2, y = (1 - v) * 1.7, fl = Math.exp(-y * 3.6), gr = Math.pow(Math.abs(Math.sin(a * 3.5 + Math.sin(a * 2 + 1) * .5)), .55), toe = Math.pow(Math.abs(Math.cos(a * 3 + .5)), 1.6), R = (.47 + fl * .34 * (.45 + .75 * toe) - .075 * (1 - gr)) * k; return { p: V(pos.x + Math.cos(a) * R, pos.y + y * k - .03, pos.z + Math.sin(a) * R), c: bark2.clone().lerp(bark, gr), e: gr > .9 ? .25 : 0, m: 1 }; });
+  sweep(wood, seg(72, 20), seg(12, 5), (u, v) => { const a = -u * Math.PI * 2, y = (1 - v) * 1.7, fl = Math.exp(-y * 3.6), gr = Math.pow(Math.abs(Math.sin(a * 3.5 + Math.sin(a * 2 + 1) * .5)), .55), toe = Math.pow(Math.abs(Math.cos(a * 3 + .5)), 1.6), R = (.47 + fl * .34 * (.45 + .75 * toe) - .075 * (1 - gr)) * k; return { p: V(pos.x + Math.cos(a) * R, pos.y + y * k - .03, pos.z + Math.sin(a) * R), c: bark2.clone().lerp(bark, gr), e: gr > .9 ? .25 : 0, m: 1 }; });
   // tier: [hem height, top height, hem radius, top radius, petals]
   const tiers = [[1.40, 2.36, 1.52, .44, 14], [2.28, 3.14, 1.24, .32, 12], [3.06, 3.84, .97, .18, 10], [3.72, 4.72, .69, .0, 8]];
   tiers.forEach(([y0, y1, R0, R1, nl], ti) => {
-    const ph = r() * 6, tilt = (r() - .5) * .05, nv = 44, nu = nl * 16, th = .125 - ti * .012, TAU = Math.PI * 2;
+    const ph = r() * 6, tilt = (r() - .5) * .05, nv = seg(44, 14), nu = nl * seg(16, 6), th = .125 - ti * .012, TAU = Math.PI * 2;
     const base = [col(18, 92, 44), col(22, 100, 43), col(32, 112, 42), col(50, 128, 44)][ti], hiC = [col(50, 134, 48), col(58, 142, 47), col(74, 152, 46), col(98, 166, 50)][ti];
     sweep(leaf, nu, nv, (u, v) => {
       const a = -u * TAU, x = u * nl + ph, id = ((Math.floor(x) % nl) + nl) % nl, f = x - Math.floor(x), h1 = hash(id, ti, seed), lob = Math.sqrt(Math.max(0, 1 - (2 * f - 1) ** 2));
@@ -42,7 +43,7 @@ export function bush(S, pos, R, seed = 1, { flowers = 8, tone = 'deep', view = V
   const [A, C] = { deep: [col(20, 92, 40), col(74, 156, 54)], pale: [col(46, 122, 42), col(142, 188, 72)], olive: [col(44, 108, 32), col(142, 184, 64)], fresh: [col(22, 104, 40), col(88, 176, 62)] }[tone];
   rings ??= big ? [[74, 7, 30, 30], [98, 8, 28, 28], [122, 8, 28, 28], [144, 7, 26, 30]] : [[48, 7, 26, 28], [70, 10, 25, 21], [92, 11, 24, 19], [114, 11, 24, 19], [136, 9, 24, 22]];
   const L = [[0, 0, (big ? 54 : 30) * D2, 0, big ? .04 : .02]]; if (big) L.push([0, 0, 26 * D2, 9, .085, .8]); rings.forEach(([th, n, la, lw], k) => { const o = r() * 6; for (let i = 0; i < n; i++) L.push([(th + (r() - .5) * 8) * D2, o + (i + (r() - .5) * .25) / n * TAU, la * D2 * (.92 + r() * .16), lw * D2 * (.95 + r() * .15), (big ? -.015 : -.022) * (k + 1) + (r() - .5) * .05, r()]); });
-  sweep(S.leaf, 200, 110, (u, v) => {
+  sweep(S.leaf, seg(200, 40), seg(110, 22), (u, v) => {
     const a = -u * TAU, th = v * Math.PI, st = Math.sin(th), d = V(st * Math.cos(a), Math.cos(th), st * Math.sin(a));
     let best = -.16, edge = 0, id = .5, al = 0; L.forEach(([t0, ph, la, lw, b, rnd], i) => { let q, al0; if (!i || lw === 9) { q = th / (la * (i ? 1 : .86 + .17 * Math.sqrt(Math.abs(Math.sin(a * 3.5 + seed))))); al0 = q; } else { let dp = Math.abs(((a - ph) % TAU + TAU * 1.5) % TAU - Math.PI) * Math.max(.35, st); al0 = (th - t0) / la; q = Math.hypot(dp / (lw * (1 - .18 * al0)), al0); } if (q < 1) { const hgt = b + .150 * Math.pow(1 - q * q * q, .55) * (lw === 9 ? .35 : 1) + (i && lw !== 9 ? .10 : .0) * al0; if (hgt > best) { best = hgt; edge = q; id = rnd ?? .6; al = al0; } } });
     const p = d.clone().multiplyScalar(R * (.86 + best)); p.y = Math.max(p.y * .97, -R * .72);
@@ -52,14 +53,15 @@ export function bush(S, pos, R, seed = 1, { flowers = 8, tone = 'deep', view = V
   for (let i = 0; i < flowers; i++) { const q = Math.sqrt((i + .6) / flowers) * .92, f = i * 2.39996 + seed, d = view.clone().normalize().multiplyScalar(Math.sqrt(1 - q * q * .8)).addScaledVector(sd, Math.cos(f) * q).addScaledVector(up, Math.sin(f) * q * .8).normalize(); blossom(S, d.clone().multiplyScalar(R * 1.0).add(V(pos.x, pos.y + R * .70, pos.z)), d, .068 + r() * .034, YEL, col(222, 120, 20), r); }
 }
 export const WHITE = col(236, 226, 208), YEL = col(255, 218, 62), BLUE = col(84, 178, 240), PINK = col(250, 160, 140), ORNG = col(250, 150, 90), TEAL = col(60, 190, 190);
-const petalG = (() => { const g = new THREE.SphereGeometry(1, 8, 6); g.scale(.31, .11, .46); g.translate(0, .02, .52); return g; })(), ballG = new THREE.SphereGeometry(1, 10, 8);
+const mkPetal = (a, b) => { const g = new THREE.SphereGeometry(1, a, b); g.scale(.31, .11, .46); g.translate(0, .02, .52); return g; }, petalHi = mkPetal(8, 6), petalLo = mkPetal(5, 3), ballG = new THREE.SphereGeometry(1, 10, 8), ballLo = new THREE.SphereGeometry(1, 6, 4);
 export function blossom(S, p, nrm, s, c, cc, r) { s *= .86;
   const Q = new THREE.Quaternion().setFromUnitVectors(UP, nrm), a0 = r() * 6;
-  for (let i = 0; i < 5; i++) S.petal.geom(petalG, at(p, Q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, a0 + i * 1.2566, 0, 'YXZ'))), s), jitter(c, r, .05));
-  S.petal.geom(ballG, at(p.clone().addScaledVector(nrm, s * .10), Q, V(s * .27, s * .20, s * .27)), cc);
+  for (let i = 0; i < 5; i++) S.petal.geom(lod.q < .8 ? petalLo : petalHi, at(p, Q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.12, a0 + i * 1.2566, 0, 'YXZ'))), s), jitter(c, r, .05));
+  S.petal.geom(lod.q < .8 ? ballLo : ballG, at(p.clone().addScaledVector(nrm, s * .10), Q, V(s * .27, s * .20, s * .27)), cc);
 }
 // curved, folded blade
 export function blade(B, p, dir, h, lean, w, c, seg = 5, fold = .35) {
+  if (lod.q < .8) seg = Math.max(2, Math.round(seg * .55));
   const side = V(-dir.z, 0, dir.x), o = B.count; let q = p.clone(), ang = lean > 1 ? .10 + (lean - 1) * .55 : .12;
   for (let i = 0; i <= seg; i++) {
     const t = i / seg, ww = w * Math.pow(Math.sin(Math.PI * Math.min(1, .22 + t * .78)), .8) * (i === seg ? 0 : 1), n = V(dir.x * -.35, .9, dir.z * -.35).addScaledVector(dir, t * .9).normalize();
@@ -79,12 +81,12 @@ export function flower(S, p, h, s, c, seed, cc = YEL) {
   const top = p.clone().addScaledVector(UP, h * .97).addScaledVector(d, h * .22), n = V(-.42 + (r() - .5) * .5, .9, .52 + (r() - .5) * .5).normalize(); blossom(S, top, n, s, c, cc === c ? ORNG : cc, r);
   for (let i = 0; i < 3; i++) { const b = r() * 6.28; blade(S.blade, p, V(Math.cos(b), 0, Math.sin(b)), h * (.45 + r() * .3), 1.3, .035, G1.clone().lerp(G2, r() * .6), 4); }
 }
-const leafG = (() => { const N = 20, p = [0, .07, 0], ix = []; for (let i = 0; i < N; i++) { const a = i / N * 6.2832, c = Math.cos(a), s = Math.sin(a), rad = .5 * (1 - .25 * Math.max(0, c) ** 8) * (1 + .75 * Math.max(0, -c) ** 7) * (.86 + .14 * Math.abs(s)); p.push(s * rad * .95, -.05 * Math.abs(s) * 2 - .02, c * rad * 1.1); ix.push(0, 1 + i, 1 + (i + 1) % N); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; })();
-export function leaf(S, p, n, s, c, spin) { const Q = new THREE.Quaternion().setFromUnitVectors(UP, n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, spin)); S.vine.geom(leafG, at(p, Q, s), c, { e: .2 }); }
+const mkLeaf = N => { const p = [0, .07, 0], ix = []; for (let i = 0; i < N; i++) { const a = i / N * 6.2832, c = Math.cos(a), s = Math.sin(a), rad = .5 * (1 - .25 * Math.max(0, c) ** 8) * (1 + .75 * Math.max(0, -c) ** 7) * (.86 + .14 * Math.abs(s)); p.push(s * rad * .95, -.05 * Math.abs(s) * 2 - .02, c * rad * 1.1); ix.push(0, 1 + i, 1 + (i + 1) % N); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }, leafG = mkLeaf(20), leafLo = mkLeaf(9);
+export function leaf(S, p, n, s, c, spin) { const Q = new THREE.Quaternion().setFromUnitVectors(UP, n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, spin)); S.vine.geom(lod.q < .8 ? leafLo : leafG, at(p, Q, s), c, { e: .2 }); }
 // vine hanging down a wall with normal n
 export function vine(S, p, n, len, seed, { dens = 9, s = .20, sway = .25 } = {}) {
   const r = rng(seed * 17), side = V(-n.z, 0, n.x), pts = [], ph = r() * 6; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(p.clone().addScaledVector(UP, -len * t).addScaledVector(side, Math.sin(ph + t * 4) * sway * t).addScaledVector(n, .10 + .03 * Math.sin(t * 9))); }
-  const cv = new THREE.CatmullRomCurve3(pts); S.vine.geom(new THREE.TubeGeometry(cv, 24, .014, 5), M4(), col(86, 104, 30));
+  const cv = new THREE.CatmullRomCurve3(pts); S.vine.geom(new THREE.TubeGeometry(cv, seg(24, 8), .014, lod.q < .8 ? 3 : 5), M4(), col(86, 104, 30));
   const N = Math.round(len * dens * 1.05); for (let i = 0; i < N; i++) { const t = (i + .4) / N, q = cv.getPoint(t).addScaledVector(side, (i % 2 ? 1 : -1) * (.04 + r() * .17)).addScaledVector(n, .03 + r() * .08); const nn = n.clone().addScaledVector(UP, .35 + r() * .5).addScaledVector(side, (r() - .5) * .9).normalize(); leaf(S, q, nn, s * 1.28 * (.7 + r() * .6) * (1 - .3 * t), col(48, 112, 22).lerp(col(140, 176, 36), r() ** 2.4), Math.PI + (r() - .5) * 1.6); }
 }
 
@@ -94,7 +96,7 @@ export function fence(S, posts, { rail = [], ph = 1.12, pw = .36, lo = .45, hi =
     const c = jitter(w1, r, .05); rbox(S.wood, [p.x, p.y + ph / 2 - .05, p.z], [pw, ph + .1, pw], .045, c, { m: 1, seed: r() * 9, wob: .012 });
     // low pyramid cap
     const g = new THREE.ConeGeometry(pw * .665, .13, 4, 1).toNonIndexed(); g.computeVertexNormals(); g.rotateY(Math.PI / 4); S.wood.geom(g, at(V(p.x, p.y + ph + .055, p.z)), c.clone().multiplyScalar(1.25), { m: 0, e: .3 });
-    const b = new THREE.SphereGeometry(.05, 10, 8); S.metal.geom(b, at(V(p.x, p.y + ph * .56, p.z).addScaledVector(n, pw / 2 + .005)), col(120, 108, 100));
+    const b = new THREE.SphereGeometry(.05, seg(10, 5), seg(8, 4)); S.metal.geom(b, at(V(p.x, p.y + ph * .56, p.z).addScaledVector(n, pw / 2 + .005)), col(120, 108, 100));
   });
   const a = posts[0], b = posts.at(-1), L = axisX ? b.x - a.x : b.z - a.z, sg = Math.sign(L), y = (a.y + b.y) / 2 + ph * .56, len = Math.abs(L) + lo + hi, mid = (axisX ? a.x : a.z) + sg * (Math.abs(L) + hi - lo) / 2;
   rbox(S.wood, axisX ? [mid, y, a.z + .03] : [a.x - .03, y, mid], axisX ? [len, .22, .20] : [.20, .22, len], .035, w2, { m: axisX ? 0 : 2, seed: 3, wob: .02 });
@@ -103,25 +105,25 @@ export function fence(S, posts, { rail = [], ph = 1.12, pw = .36, lo = .45, hi =
 export function coin(S, p, R, yaw) {
   // crisp thick rim: tight bevels, flat outer band, recessed face; light bands are painted round the metal
   const half = [[0, .085], [.70, .085], [.725, .095], [.745, .165], [.76, .175], [.935, .175], [.96, .165], [.985, .135], [1, .11]], pr = [...half, ...half.map(q => [q[0], -q[1]]).reverse()].reverse().map(q => new THREE.Vector2(q[0], q[1]));
-  const g = new THREE.LatheGeometry(pr, 72); g.rotateX(Math.PI / 2); const m = at(p, new THREE.Euler(0, yaw, 0), R), G = col(255, 204, 28), HI = col(255, 240, 120), LO = col(232, 140, 6), D = col(248, 170, 10);
+  const g = new THREE.LatheGeometry(pr, seg(72, 26)); g.rotateX(Math.PI / 2); const m = at(p, new THREE.Euler(0, yaw, 0), R), G = col(255, 204, 28), HI = col(255, 240, 120), LO = col(232, 140, 6), D = col(248, 170, 10);
   S.gold.geom(g, m, G, { colorFn: v => { const q = Math.hypot(v.x, v.y), a = Math.atan2(v.y, v.x), z = Math.abs(v.z), band = Math.pow(.5 + .5 * Math.cos(a * 2 - 1.4), 6), rib = Math.pow(.5 + .5 * Math.cos(a * 5 + 1), 4);
     return q < .73 ? D : q < .75 ? LO : z < .14 ? LO.clone().lerp(G, .35).lerp(HI, rib * .75) : G.clone().lerp(HI, band * .85 + (z > .16 && q > .93 ? .25 : 0)); } });
   for (const f of [1, -1]) { // bold raised question mark
     const c = new THREE.CatmullRomCurve3([[-.25, .22], [-.20, .39], [0, .47], [.22, .37], [.24, .17], [.08, .02], [0, -.10], [0, -.20]].map(q => V(q[0] * f, q[1], .095 * f)));
-    S.gold.geom(new THREE.TubeGeometry(c, 30, .095, 8), m, col(255, 222, 60)); S.gold.geom(new THREE.SphereGeometry(.115, 12, 10), m.clone().multiply(M4().makeTranslation(0, -.42, .095 * f)), col(255, 222, 60));
+    S.gold.geom(new THREE.TubeGeometry(c, seg(30, 10), .095, seg(8, 5)), m, col(255, 222, 60)); S.gold.geom(new THREE.SphereGeometry(.115, seg(12, 6), seg(10, 5)), m.clone().multiply(M4().makeTranslation(0, -.42, .095 * f)), col(255, 222, 60));
   }
 }
 export function star(Ro, Ri, d, b) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? Ri : Ro; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2 }); }
 
 export function launcher(S, p, yaw) {
-  const L = (pts, n = 96) => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), n), m = at(p), dark = col(34, 38, 50);
+  const L = (pts, n = 96) => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), seg(n, 24)), m = at(p), dark = col(34, 38, 50);
   // polished blue-steel flange, bluer at the back left, silver at the front right
   const steel = v => { const q = Math.hypot(v.x, v.z) || 1, f = clamp((v.x * .30 + v.z * .95) / q * .5 + .5); return col(62, 100, 138).lerp(col(206, 206, 204), sst(.45, .98, f)).multiplyScalar(v.y < .08 ? 1.2 : 1); };
   S.metal.geom(L([[1.18, -.05], [1.21, .02], [1.21, .10], [1.18, .145], [1.13, .16], [.93, .16], [.89, .15], [.86, .11]]), m, dark, { colorFn: steel });
   S.metal.geom(L([[.86, .115], [.84, .075], [.78, .065], [0, .065]]), m, col(20, 24, 34));
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + .2; S.metal.geom(ballG, at(V(p.x + Math.cos(a) * 1.03, p.y + .165, p.z + Math.sin(a) * 1.03), null, V(.042, .03, .042)), i % 2 ? col(230, 200, 150) : col(40, 44, 58)); }
   S.metal.geom(L([[.38, 0], [.38, .8]], 40), m, col(40, 46, 62)); S.metal.geom(L([[.62, -.02], [.62, .12], [.57, .16], [.38, .17]], 48), m, col(96, 100, 112));
-  const N = 3.0, pts = []; for (let i = 0; i <= 120; i++) { const t = i / 120, a = t * N * 6.2832 - .907; pts.push(V(Math.cos(a) * .54, .16 + t * .54, Math.sin(a) * .54)); } S.metal.geom(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 260, .052, 12), m, col(150, 158, 172));
+  const N = 3.0, pts = []; for (let i = 0; i <= 120; i++) { const t = i / 120, a = t * N * 6.2832 - .907; pts.push(V(Math.cos(a) * .54, .16 + t * .54, Math.sin(a) * .54)); } S.metal.geom(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg(260, 90), .052, seg(12, 6)), m, col(150, 158, 172));
   // crisp red disc: flat face, raised rim, sharp groove, orange-red side
   const y = .74, red = col(196, 28, 24), side = col(172, 32, 18);
   S.paint.geom(L([[0, y], [.94, y], [1.0, y + .025], [1.03, y + .07], [1.035, y + .12], [1.035, y + .30], [1.025, y + .345], [.99, y + .375], [.95, y + .385], [.83, y + .385], [.815, y + .355], [.785, y + .355], [.77, y + .385], [0, y + .392]], 128), m, red, { edgeFn: v => { const q = Math.hypot(v.x, v.z); return q > .94 && q < 1.03 && v.y > y + .33 ? 1 : 0; }, colorFn: v => { const q = Math.hypot(v.x, v.z); return q > .78 && q < .82 && v.y > y + .3 ? col(120, 10, 14) : q > 1.0 ? side : red; } });

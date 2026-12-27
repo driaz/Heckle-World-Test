@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { n3, n2, fbm2, hash, rng } from './noise.js';
-import { col, jitter } from './builder.js';
+import { col, jitter, lod } from './builder.js';
 const inR = (rs, x, z) => rs.some(r => x > r[0] && x < r[1] && z > r[2] && z < r[3]);
 export const inset = (rs, k) => rs.map(r => [r[0] + k, r[1] - k, r[2] + k, r[3] - k]).filter(r => r[1] - r[0] > .2 && r[3] - r[2] > .2);
 
@@ -25,10 +25,10 @@ const topH = (x, z) => (fbm2(x * .9, z * .9, 3) - .5) * .10 + (n2(x * 5, z * 5) 
 export let R = .30;
 
 export function grassCap(B, rects, y, { dirt = () => 0, hem = .52, seed = 1, r = .30 } = {}) {
-  R = r;
+  R = r; const lo = lod.q < .8, HN = lo ? 4 : 7, BV = lo ? 3 : 5, fine = .13 / Math.max(.4, lod.q), step = .045 / lod.q; // coarser sampling when the scene is seen from afar
   const white = new THREE.Color(1, 1, 1);
   // ---- top sheet
-  const cuts = a => { const s = [...new Set(a.flatMap(v => [v - R, v, v + R]).map(v => +v.toFixed(4)))].sort((p, q) => p - q), o = []; s.forEach((v, i) => { o.push(v); if (i < s.length - 1) { const n = Math.ceil((s[i + 1] - v) / .13); for (let k = 1; k < n; k++) o.push(v + (s[i + 1] - v) * k / n); } }); return o; };
+  const cuts = a => { const s = [...new Set(a.flatMap(v => [v - R, v, v + R]).map(v => +v.toFixed(4)))].sort((p, q) => p - q), o = []; s.forEach((v, i) => { o.push(v); if (i < s.length - 1) { const n = Math.ceil((s[i + 1] - v) / fine); for (let k = 1; k < n; k++) o.push(v + (s[i + 1] - v) * k / n); } }); return o; };
   const xs = cuts(rects.flatMap(r => [r[0], r[1]])), zs = cuts(rects.flatMap(r => [r[2], r[3]])), id = new Map();
   const er = (x, z) => { const q = R - .002; for (const a of [-q, 0, q]) for (const b of [-q, 0, q]) if (!inR(rects, x + a, z + b)) return false; return true; };
   const vert = (i, j) => { const k = i * 9999 + j; if (id.has(k)) return id.get(k); const x = xs[i], z = zs[j], d = dirt(x, z), e = .05; const h = topH(x, z), n = new THREE.Vector3(topH(x - e, z) - topH(x + e, z), 2 * e, topH(x, z - e) - topH(x, z + e)).normalize(); const v = B.v(x, y + h - .03 * THREE.MathUtils.smoothstep(d, .45, .6), z, n.x, n.y, n.z, white, 1, d, 0); id.set(k, v); return v; };
@@ -43,18 +43,20 @@ export function grassCap(B, rects, y, { dirt = () => 0, hem = .52, seed = 1, r =
       const { a, b, d, nn, l } = e, S = e.startCvx, T = e.endCvx, len = l - (S ? R : 0) - (T ? R : 0);
       // block seams on this edge
       const m = .32, usable = len - 2 * m, k = usable > .3 ? Math.max(1, Math.round(usable / .92)) : 0, cu = []; if (k) for (let q = 0; q <= k; q++) cu.push(m + usable * (q + (q && q < k ? (r() - .5) * .45 : 0)) / k); else if (len > .5) cu.push(len / 2);
-      const N = Math.max(2, Math.ceil(len / .045)); let ci = 0; const s0 = s;
+      const N = Math.max(2, Math.ceil(len / step)); let ci = 0; const s0 = s;
+      let ts = Array.from({ length: N + 1 }, (_, q) => q / N);
+      if (lo) { const w = .06; ts = ts.filter(t => !cu.some(c => Math.abs(t * len - c) < w * 1.4) || t === 0 || t === 1); for (const c of cu) for (const o of [-w, -.018, .018, w]) { const t = (c + o) / len; if (t > .001 && t < .999) ts.push(t); } ts.sort((a, b) => a - b); } // keep the block seams crisp
       cu.forEach(c => bounds.push(s0 + c));
-      for (let q = 0; q <= N; q++) {
-        const t = q / N; while (ci < cu.length && t * len > cu[ci]) { ci++; seg++; }
-        push(o => { const u = o - R, x0 = a[0] + nn[0] * u + d[0] * (S ? R : u), z0 = a[1] + nn[1] * u + d[1] * (S ? R : u), x1 = b[0] + nn[0] * u - d[0] * (T ? R : u), z1 = b[1] + nn[1] * u - d[1] * (T ? R : u); return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]; }, nn, q ? len / N : 0);
+      for (let q = 0; q < ts.length; q++) {
+        const t = ts[q]; while (ci < cu.length && t * len > cu[ci]) { ci++; seg++; }
+        push(o => { const u = o - R, x0 = a[0] + nn[0] * u + d[0] * (S ? R : u), z0 = a[1] + nn[1] * u + d[1] * (S ? R : u), x1 = b[0] + nn[0] * u - d[0] * (T ? R : u), z1 = b[1] + nn[1] * u - d[1] * (T ? R : u); return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]; }, nn, q ? (t - ts[q - 1]) * len : 0);
       }
-      if (T) { const q = ed[(i + 1) % n], C = [b[0] - (nn[0] + q.nn[0]) * R, b[1] - (nn[1] + q.nn[1]) * R], K = 9; for (let k = 1; k < K; k++) { const w = k / K * Math.PI / 2, N = [nn[0] * Math.cos(w) + q.nn[0] * Math.sin(w), nn[1] * Math.cos(w) + q.nn[1] * Math.sin(w)]; push(o => [C[0] + N[0] * o, C[1] + N[1] * o], N, .5 / K); } s += .5 / K; }
+      if (T) { const q = ed[(i + 1) % n], C = [b[0] - (nn[0] + q.nn[0]) * R, b[1] - (nn[1] + q.nn[1]) * R], K = lo ? 5 : 9; for (let k = 1; k < K; k++) { const w = k / K * Math.PI / 2, N = [nn[0] * Math.cos(w) + q.nn[0] * Math.sin(w), nn[1] * Math.cos(w) + q.nn[1] * Math.sin(w)]; push(o => [C[0] + N[0] * o, C[1] + N[1] * o], N, .5 / K); } s += .5 / K; }
     });
     const total = s, lastSeg = seg, prof = [], RR = Math.min(.12, R * .55), ov = .085;
     prof.push([-.07, -.006, 0], [0, 0, 0], [.08, 0, 0], [R + ov - RR - .02, -.005, .35]);
-    for (let k = 1; k <= 5; k++) { const w = k / 5 * Math.PI / 2; prof.push([R + ov - RR + Math.sin(w) * RR, -RR + Math.cos(w) * RR, .35 + .65 * k / 5]); }
-    const nTop = prof.length, nV = nTop + 8;
+    for (let k = 1; k <= BV; k++) { const w = k / BV * Math.PI / 2; prof.push([R + ov - RR + Math.sin(w) * RR, -RR + Math.cos(w) * RR, .35 + .65 * k / BV]); }
+    const nTop = prof.length, nV = nTop + HN + 1;
     const P = st.map((q) => {
       const sg = q.seg === lastSeg ? 0 : q.seg, h1 = hash(sg, seed, 3), h2 = hash(sg, seed, 9); let dd = 9; for (const b of bounds) dd = Math.min(dd, Math.abs(q.s - b));
       const seam = Math.exp(-((dd / .024) ** 2)), soft = Math.exp(-((dd / .075) ** 2));
@@ -63,9 +65,9 @@ export function grassCap(B, rects, y, { dirt = () => 0, hem = .52, seed = 1, r =
       const Lh = hem * (.92 + .22 * h1 + lobe * (.08 + .17 * ln)) - soft * .045;
       const row = [];
       for (let v = 0; v < nV; v++) {
-        let o, yy, w; if (v < nTop) [o, yy, w] = prof[v]; else { const t = (v - nTop + 1) / 7; w = 1; if (t <= 1) { yy = -RR - (Lh - RR) * t; o = R + ov - .02 * t - .05 * Math.max(0, t - .7) / .3; } else { yy = -Lh + .03; o = R - .06; } }
+        let o, yy, w; if (v < nTop) [o, yy, w] = prof[v]; else { const t = (v - nTop + 1) / HN; w = 1; if (t <= 1) { yy = -RR - (Lh - RR) * t; o = R + ov - .02 * t - .05 * Math.max(0, t - .7) / .3; } else { yy = -Lh + .03; o = R - .06; } }
         const [bx, bz] = q.pos(o), lump = (n3(bx * 1.9, yy * 1.6, bz * 1.9) - .5) * .06;
-        const down = v >= nTop ? (v - nTop + 1) / 8 : 0;
+        const down = v >= nTop ? (v - nTop + 1) / (HN + 1) : 0;
         o += w * (lump + (h1 - .5) * .09 - seam * .075 - soft * .022 + down * down * (lobe - .8) * .085);
         const [x, z] = q.pos(o); yy += w * ((h2 - .5) * .05 * (1 - down) - seam * .05 * (1 - down)) + (1 - down) * topH(x, z) * (1 - w * .5) - (v < nTop ? (1 - w) * .03 * THREE.MathUtils.smoothstep(dirt(x, z), .45, .6) : 0);
         row.push([x, y + yy, z, v < nTop ? 1 : 1 - down * 1.05, seam * Math.min(1, w * 1.5), w]);
@@ -83,11 +85,13 @@ export function grassCap(B, rects, y, { dirt = () => 0, hem = .52, seed = 1, r =
 }
 
 // Hand-cut block: rounded box with wobbling faces. aD.x carries edge wear.
-const T = [[-1, 0], [-1, .3], [-1, 1], [1, -1], [1, -.3], [1, 0]];
-export function rbox(B, c, s, b, color, { rot = null, m = 0, seed = 0, wob = .02, wear = 1 } = {}) {
+const T6 = [[-1, 0], [-1, .3], [-1, 1], [1, -1], [1, -.3], [1, 0]], T4 = [[-1, 0], [-1, 1], [1, -1], [1, 0]];
+export function rbox(B, c, s, b, color, { rot = null, m = 0, seed = 0, wob = .02, wear = 1, skip = null, map = null } = {}) { // skip: [axis, sign] of a face nobody sees; map: bends the finished block, p and n in place
+  const T = lod.q < .8 ? T4 : T6;
   const h = [s[0] / 2, s[1] / 2, s[2] / 2]; b = Math.min(b, h[0] * .9, h[1] * .9, h[2] * .9);
-  const cs = h.map(q => T.map(([sg, k]) => sg * q + k * b)), n = new THREE.Vector3(), p = new THREE.Vector3(), nseg = 6;
+  const cs = h.map(q => T.map(([sg, k]) => sg * q + k * b)), n = new THREE.Vector3(), p = new THREE.Vector3(), nseg = T.length;
   for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
+    if (skip && skip[0] === ax && skip[1] === sg) continue;
     const u = (ax + 1) % 3, v = (ax + 2) % 3, o = B.count;
     for (let i = 0; i < nseg; i++) for (let j = 0; j < nseg; j++) {
       const q = [0, 0, 0]; q[ax] = sg * h[ax]; q[u] = cs[u][i]; q[v] = cs[v][j]; const inn = q.map((t, k) => Math.max(-h[k] + b, Math.min(h[k] - b, t)));
@@ -95,7 +99,7 @@ export function rbox(B, c, s, b, color, { rot = null, m = 0, seed = 0, wob = .02
       const e = wear * Math.min(1, (1 - Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z))) * 3.6);
       if (wob) { const X = p.x + c[0] + seed, Y = p.y + c[1], Z = p.z + c[2]; p.x += (n3(X * 1.9, Y * 1.9, Z * 1.9) - .5) * 2 * wob; p.y += (n3(X * 1.9 + 9, Y * 1.9, Z * 1.9) - .5) * 2 * wob; p.z += (n3(X * 1.9, Y * 1.9 + 9, Z * 1.9) - .5) * 2 * wob; }
       if (rot) { p.applyMatrix3(rot); n.applyMatrix3(rot); }
-      B.v(p.x + c[0], p.y + c[1], p.z + c[2], n.x, n.y, n.z, color, e, m, seed);
+      p.x += c[0]; p.y += c[1]; p.z += c[2]; if (map) map(p, n); B.v(p.x, p.y, p.z, n.x, n.y, n.z, color, e, m, seed);
     }
     for (let i = 0; i < nseg - 1; i++) for (let j = 0; j < nseg - 1; j++) { const a = o + i * nseg + j; sg > 0 ? B.quad(a, a + nseg, a + nseg + 1, a + 1) : B.quad(a, a + 1, a + nseg + 1, a + nseg); }
   }
@@ -125,7 +129,7 @@ export function wall(B, rects, y1, y0, { seed = 1, solids = [], pal = BRICKS, ch
           const test = tt => { const X = a[0] + d[0] * tt + nn[0] * .2, Z = a[1] + d[1] * tt + nn[1] * .2; return solids.some(s => yy + hh / 2 < s.top && yy - hh / 2 > s.bottom - .1 && inR(s.rects, X, Z)); };
           if (test(t + .05) && test(m) && test(t + w - .05)) continue;
           const g = .012, alongX = Math.abs(d[0]) > .5, S = [alongX ? w - g : DP, hh - g, alongX ? DP : w - g];
-          rbox(B, [cx, yy, cz], S, bev * (.8 + r() * .7), jitter(pal[(r() * pal.length) | 0], r, .055), { seed: r() * 40, wob: .026, m: r() < .06 ? moss * Math.max(0, 1 - (y1 - yy) / 1.6) : 0 });
+          rbox(B, [cx, yy, cz], S, bev * (.8 + r() * .7), jitter(pal[(r() * pal.length) | 0], r, .055), { skip: lod.q < .8 ? (alongX ? [2, -Math.sign(nn[1])] : [0, -Math.sign(nn[0])]) : null, seed: r() * 40, wob: .026, m: r() < .06 ? moss * Math.max(0, 1 - (y1 - yy) / 1.6) : 0 });
         }
         t += w;
       }

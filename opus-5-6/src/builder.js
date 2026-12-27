@@ -1,14 +1,17 @@
 // Accumulates static geometry into one buffer per material.
 import * as THREE from 'three';
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
+// Detail level for everything built next: 1 is Image B's close-up detail, lower values suit distant scenes.
+export const lod = { q: 1 };
 export class Builder {
   constructor() { this.p = []; this.n = []; this.c = []; this.d = []; this.i = []; this.fade = null; }
   get count() { return this.p.length / 3; }
   // d = (edge wear, dirt / special, haze, seed)
   v(x, y, z, nx, ny, nz, c, e = 0, m = 0, seed = 0, haze) {
     if (this.warp) [x, y, z] = this.warp(x, y, z);
+    const hz = haze ?? (this.fade ? this.fade(x, y, z) : 0); if (this.off) { x += this.off.x; y += this.off.y; z += this.off.z; }
     this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(c.r, c.g, c.b);
-    this.d.push(e, m, haze ?? (this.fade ? this.fade(x, y, z) : 0), seed); return this.count - 1;
+    this.d.push(e, m, hz, seed); return this.count - 1;
   }
   tri(a, b, c) { this.i.push(a, b, c); }
   quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }

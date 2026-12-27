@@ -19,7 +19,13 @@ function make(params, body, { doubleUp = false, shade = 1 } = {}) { // shade < 1
   m.onBeforeCompile = s => {
     s.uniforms.uN = uniforms.uN; s.uniforms.uHaze = uniforms.uHaze;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aD; varying vec3 vW; varying vec3 vWN; varying vec4 vD;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vW=(modelMatrix*vec4(position,1.)).xyz; vWN=normalize(mat3(modelMatrix)*normal); vD=aD;');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+ #ifdef USE_INSTANCING
+  vW=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz; vWN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
+ #else
+  vW=(modelMatrix*vec4(position,1.)).xyz; vWN=normalize(mat3(modelMatrix)*normal);
+ #endif
+ vD=aD;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + common)
       .replace('#include <color_fragment>', `#include <color_fragment>\n vec3 col=diffuseColor.rgb; gR=roughness; { ${body} } if(vD.z<1.){ float sl=smoothstep(0.,.62,vD.z); col=mix(col,vec3(dot(col,vec3(.35,.5,.15)))*vec3(.62,.82,1.12)+vec3(.012,.022,.038),sl*.86); col*=1.-.30*sl; } diffuseColor.rgb=col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);')
